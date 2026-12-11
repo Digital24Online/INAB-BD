@@ -9,7 +9,8 @@
     "check": "node --check app.js && node --check domain.js && node --check vite.config.js && node --check functions/index.js",
     "test": "node --test tests/domain.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-inab-bd \"node --test tests/firestore.rules.test.js\"",
-    "functions:check": "node --check functions/index.js"
+    "functions:check": "node --check functions/index.js",
+    "test:storage": "firebase emulators:exec --only firestore,storage --project demo-inab-bd \"node --test tests/storage.rules.test.js\""
   },
   "dependencies": {
     "firebase": "11.0.2"
