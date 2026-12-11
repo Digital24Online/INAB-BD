@@ -47,6 +47,8 @@ service cloud.firestore {
         request.resource.data.note is string &&
         request.resource.data.note.size() <= 500 &&
         exists(customerPath(tid, request.resource.data.customerId)) &&
+        request.resource.data.assignedStaffId == get(customerPath(tid, request.resource.data.customerId)).data.assignedStaffId &&
+        (isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid) &&
         validPeriod(request.resource.data.period) &&
         request.resource.data.amount is number &&
         request.resource.data.amount > 0 &&
@@ -100,6 +102,8 @@ service cloud.firestore {
         (c == 'invoices' &&
           request.resource.data.customerId is string &&
           exists(customerPath(tid, request.resource.data.customerId)) &&
+          request.resource.data.assignedStaffId == get(customerPath(tid, request.resource.data.customerId)).data.assignedStaffId &&
+          (isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid) &&
           request.resource.data.customerName is string &&
           validPeriod(request.resource.data.period) &&
           request.resource.data.amount is number &&
@@ -175,12 +179,17 @@ service cloud.firestore {
         allow update, delete: if false;
       }
       match /{collection}/{docId} {
-        allow read: if isMember(tid) && collection != 'private' && collection != 'members' && collection != 'auditLogs';
+        allow read: if isOwner(tid) ||
+          (isMember(tid) && collection == 'plans') ||
+          (isMember(tid) && collection == 'customers' && resource.data.assignedStaffId == request.auth.uid) ||
+          (isMember(tid) && collection == 'invoices' && resource.data.assignedStaffId == request.auth.uid) ||
+          (isMember(tid) && collection == 'payments' && resource.data.assignedStaffId == request.auth.uid);
         allow create: if isMember(tid) &&
           (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))) &&
           (collection != 'plans' || isOwner(tid)) &&
           (collection != 'invoices' || request.resource.data.paid == 0) &&
-          (collection != 'customers' || isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid);
+          (collection != 'customers' || isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid) &&
+          (collection != 'expenses' || isOwner(tid));
         allow update: if isMember(tid) &&
           (collection == 'invoices'
             ? validRecord(collection, tid) &&
@@ -191,6 +200,7 @@ service cloud.firestore {
                 (isOwner(tid) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
               : collection != 'payments' &&
                 (collection != 'plans' || isOwner(tid)) &&
+                (collection != 'expenses' || isOwner(tid)) &&
                 (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))));
         allow delete: if isOwner(tid) &&
           (collection in ['customers', 'plans', 'expenses'] ||
