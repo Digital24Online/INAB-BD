@@ -46,6 +46,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Invoice payment allocation, partial payments and outstanding balances
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, dashboard totals, monthly reports and CSV export
+- Owner-only full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
 - First-launch Firebase configuration form (stores only public web config in that browser)
 - Firebase Hosting deployment configuration and strict security headers
@@ -63,7 +64,7 @@ Firestore rules enforce membership at the tenant boundary. The service worker ca
 - Enter the actual Firebase Web App configuration in the first-launch setup screen (or supply `firebase-config.js` locally).
 - Create/confirm Firestore in the Firebase Console and deploy the included rules.
 - Deploy Hosting and verify the live domain and Authentication authorized domains.
-- Prepare privacy policy and terms, monitoring, scheduled backups, support and operational processes.
+- Prepare privacy policy and terms, monitoring, scheduled automated backups/restore drills, support and operational processes. An owner-only manual JSON export is included.
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
 - This repository is a PWA/web application, not separate native Android, iOS, Windows or macOS binaries.
 
