@@ -13,6 +13,7 @@ INAB BD uses Firebase Authentication and tenant-scoped Cloud Firestore documents
 - Invoice payment allocation must be committed together with the corresponding payment record. Direct payment edits are denied.
 - Audit entries are append-only and readable only by the workspace owner.
 - Owners can revoke unused invitations and remove a staff member's membership and workspace link.
+- Owners can export a full workspace JSON backup; the export includes customer and financial data and must be stored securely.
 - The service worker caches only public application-shell assets. It does not cache arbitrary same-origin requests or customer data.
 
 ## Client configuration
@@ -29,7 +30,7 @@ Before real customer data is entered:
 2. Enable Email/Password authentication and secure account recovery.
 3. Create Cloud Firestore and deploy the current `firestore.rules` from this branch.
 4. Configure Firebase App Check for the web app; monitor valid traffic, then enforce App Check for Authentication/Firestore where supported.
-5. Configure scheduled Firestore backups and periodically test restoration.
+5. Configure scheduled Firestore backups and periodically test restoration; the in-app JSON export is a manual fallback, not a replacement.
 6. Restrict Firebase/GCP IAM to named administrators and use MFA for privileged accounts.
 7. Configure billing alerts, service monitoring and an incident-response contact.
 8. Publish a privacy policy, terms, data-retention policy and customer-support process.
