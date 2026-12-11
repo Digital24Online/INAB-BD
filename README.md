@@ -54,7 +54,8 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, server-aggregated dashboard totals, 12-month reports and CSV export
 - Owner-only paginated full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
-- Owner-only server-side backup restore with workspace-ID validation, file-size/document-count limits, merge-only writes and restore audit entry; existing records are not deleted
+- Owner-only server-side manual and scheduled Cloud Backup restore with workspace-ID validation, file-size/document-count limits, merge-only writes and restore audit entry; existing records are not deleted
+- Owner UI to list available scheduled Cloud Backups and restore a selected date
 - Daily scheduled Cloud Storage backups for tenant subcollections (excluding private invitation codes), with 30-day retention cleanup; staff membership documents are intentionally excluded from manual restore to prevent accidental access reactivation
 - Published starter Privacy Policy and Terms pages
 - Staff report separating Assigned Customers from Collected By payment totals
@@ -94,6 +95,6 @@ Security controls are defense-in-depth, not a guarantee that an internet-facing 
 - Create/enable the Firebase Storage default bucket before using Restore. Enter its bucket name in the Owner Backup screen; the value is stored in that browser's Firebase config.
 - `dailyWorkspaceBackup` runs daily at 02:00 Asia/Dhaka and retains the latest 30 days of backup objects under `inab-bd-backups/`.
 - `restoreWorkspaceBackup` accepts only an authenticated workspace Owner and a JSON object uploaded under that user's workspace-specific restore path. It merges allow-listed business collections in chunks; it never deletes records and does not restore member documents or invitation tokens.
-- Restore is limited to 10 MB and 20,000 records per request. A failed multi-batch restore may have committed earlier chunks; re-running the same backup is safe/idempotent for the same document IDs.
+- Manual uploaded restore is limited to 10 MB; scheduled Cloud Backup restore is limited to 100 MB and both are limited to 20,000 records per request. A failed multi-batch restore may have committed earlier chunks; re-running the same backup is safe/idempotent for the same document IDs.
 - Cloud Functions, Cloud Scheduler and Storage require the relevant Google Cloud services and billing to be enabled. Do not treat scheduled backups as active until a successful object is visible in Cloud Storage and a restore drill has succeeded.
 - The included Privacy Policy and Terms are starter drafts, not legal advice. Replace them with reviewed business/legal documents before collecting real customer information.
