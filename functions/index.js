@@ -54,6 +54,41 @@ function validateBackup(payload, tenantId) {
   return prepared;
 }
 
+async function requireWorkspaceOwner(uid, tenantId) {
+  const tenantRef = db.doc(`tenants/${tenantId}`);
+  const [tenantSnap, memberSnap] = await Promise.all([
+    tenantRef.get(),
+    tenantRef.collection('members').doc(uid).get()
+  ]);
+  if (!tenantSnap.exists || tenantSnap.data().ownerId !== uid ||
+      !memberSnap.exists || memberSnap.data().role !== 'owner') {
+    throw new HttpsError('permission-denied', 'শুধু workspace Owner এই কাজ করতে পারবেন।');
+  }
+  return tenantRef;
+}
+
+async function applyBackupRecords(tenantRef, tenantId, records, uid, email) {
+  let written = 0;
+  for (let offset = 0; offset < records.length; offset += 400) {
+    const batch = db.batch();
+    for (const item of records.slice(offset, offset + 400)) {
+      batch.set(tenantRef.collection(item.name).doc(item.id), item.data, { merge: true });
+    }
+    await batch.commit();
+    written += Math.min(400, records.length - offset);
+  }
+  await tenantRef.collection('auditLogs').add({
+    actorId: uid,
+    actorEmail: email || '',
+    action: 'workspace.restore',
+    targetType: 'workspace',
+    targetId: tenantId,
+    summary: `Backup restore: ${written} business records`,
+    createdAt: FieldValue.serverTimestamp()
+  });
+  return written;
+}
+
 exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '1GiB', enforceAppCheck: true }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId, storagePath } = request.data || {};
@@ -62,15 +97,7 @@ exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds:
       !storagePath.endsWith('.json') || storagePath.includes('..')) {
     throw new HttpsError('invalid-argument', 'Restore request সঠিক নয়।');
   }
-  const tenantRef = db.doc(`tenants/${tenantId}`);
-  const [tenantSnap, memberSnap] = await Promise.all([
-    tenantRef.get(),
-    db.doc(`tenants/${tenantId}/members/${request.auth.uid}`).get()
-  ]);
-  if (!tenantSnap.exists || tenantSnap.data().ownerId !== request.auth.uid ||
-      !memberSnap.exists || memberSnap.data().role !== 'owner') {
-    throw new HttpsError('permission-denied', 'শুধু workspace Owner restore করতে পারবেন।');
-  }
+  const tenantRef = await requireWorkspaceOwner(request.auth.uid, tenantId);
   const bucket = getStorage().bucket();
   const file = bucket.file(storagePath);
   const [metadata] = await file.getMetadata().catch(() => [null]);
@@ -85,25 +112,7 @@ exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds:
   try { payload = JSON.parse(bytes.toString('utf8')); }
   catch { throw new HttpsError('invalid-argument', 'JSON backup পড়া যায়নি।'); }
   const records = validateBackup(payload, tenantId);
-  let written = 0;
-  for (let offset = 0; offset < records.length; offset += 400) {
-    const batch = db.batch();
-    for (const item of records.slice(offset, offset + 400)) {
-      batch.set(tenantRef.collection(item.name).doc(item.id), item.data, { merge: true });
-    }
-    await batch.commit();
-    written += Math.min(400, records.length - offset);
-  }
-  const auditRef = tenantRef.collection('auditLogs').doc();
-  await auditRef.set({
-    actorId: request.auth.uid,
-    actorEmail: request.auth.token.email || '',
-    action: 'workspace.restore',
-    targetType: 'workspace',
-    targetId: tenantId,
-    summary: `Backup restore: ${written} business records`,
-    createdAt: FieldValue.serverTimestamp()
-  });
+  const written = await applyBackupRecords(tenantRef, tenantId, records, request.auth.uid, request.auth.token.email || '');
   await file.delete({ ignoreNotFound: true });
   return { restored: written, skippedCollections: ['members', 'private invitations'] };
 });
@@ -175,6 +184,50 @@ exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, 
     createdAt: FieldValue.serverTimestamp()
   });
   return { reassignedInvoices: updated, previousStaffId: oldStaffId, assignedStaffId };
+});
+
+exports.listWorkspaceBackups = onCall({ region: 'asia-south1', enforceAppCheck: true }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
+  const { tenantId } = request.data || {};
+  if (typeof tenantId !== 'string' || !tenantId) throw new HttpsError('invalid-argument', 'Workspace ID সঠিক নয়।');
+  await requireWorkspaceOwner(request.auth.uid, tenantId);
+  const [files] = await getStorage().bucket().getFiles({
+    prefix: `inab-bd-backups/${tenantId}/`,
+    maxResults: 50
+  });
+  const backups = files.map(file => {
+    const match = file.name.match(/^inab-bd-backups\\/[^/]+\\/(\\d{4}-\\d{2}-\\d{2})\\.json$/);
+    return match ? { date: match[1], name: file.name } : null;
+  }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date));
+  return { backups };
+});
+
+exports.restoreScheduledWorkspaceBackup = onCall({
+  region: 'asia-south1',
+  timeoutSeconds: 540,
+  memory: '1GiB',
+  enforceAppCheck: true
+}, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
+  const { tenantId, date } = request.data || {};
+  if (typeof tenantId !== 'string' || !tenantId ||
+      typeof date !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    throw new HttpsError('invalid-argument', 'Cloud Backup নির্বাচন সঠিক নয়।');
+  }
+  const tenantRef = await requireWorkspaceOwner(request.auth.uid, tenantId);
+  const file = getStorage().bucket().file(`inab-bd-backups/${tenantId}/${date}.json`);
+  const [metadata] = await file.getMetadata().catch(() => [null]);
+  if (!metadata || metadata.contentType !== 'application/json' ||
+      metadata.metadata?.tenantId !== tenantId || metadata.metadata?.backupDate !== date) {
+    throw new HttpsError('not-found', 'এই তারিখের Cloud Backup পাওয়া যায়নি।');
+  }
+  const [bytes] = await file.download();
+  let payload;
+  try { payload = JSON.parse(bytes.toString('utf8')); }
+  catch { throw new HttpsError('invalid-argument', 'Cloud Backup JSON পড়া যায়নি।'); }
+  const records = validateBackup(payload, tenantId);
+  const written = await applyBackupRecords(tenantRef, tenantId, records, request.auth.uid, request.auth.token.email || '');
+  return { restored: written, date, skippedCollections: ['members', 'private invitations'] };
 });
 
 function encodeValue(value) {
