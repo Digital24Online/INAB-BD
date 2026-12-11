@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
-    function invitePath(tid) { return /databases/$(database)/documents/tenants/$(tid)/private/invite; }
+    function invitePath(tid, inviteId) { return /databases/$(database)/documents/tenants/$(tid)/private/invites/$(inviteId); }
     function invoicePath(tid, iid) { return /databases/$(database)/documents/tenants/$(tid)/invoices/$(iid); }
     function customerPath(tid, cid) { return /databases/$(database)/documents/tenants/$(tid)/customers/$(cid); }
     function paymentPath(tid, pid) { return /databases/$(database)/documents/tenants/$(tid)/payments/$(pid); }
@@ -20,6 +20,11 @@ service cloud.firestore {
     function isOwner(tid) {
       return isMember(tid) &&
         get(memberPath(tid, request.auth.uid)).data.role == 'owner';
+    }
+    function isMemberAfter(tid) {
+      return signedIn() &&
+        existsAfter(memberPath(tid, request.auth.uid)) &&
+        getAfter(memberPath(tid, request.auth.uid)).data.role in ['owner', 'staff'];
     }
     function validPeriod(value) {
       return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
@@ -53,7 +58,7 @@ service cloud.firestore {
     function validAuditLog() {
       return request.resource.data.actorId == request.auth.uid &&
         request.resource.data.actorEmail == request.auth.token.email &&
-        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create', 'staff.remove'] &&
+        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create', 'staff.remove', 'staff.join', 'staff.invite.create', 'staff.invite.revoke'] &&
         request.resource.data.targetType is string &&
         request.resource.data.targetId is string &&
         request.resource.data.summary is string &&
@@ -111,17 +116,41 @@ service cloud.firestore {
         allow list: if isOwner(tid);
         allow create: if signedIn() && request.auth.uid == uid &&
           ((getAfter(tenantPath(tid)).data.ownerId == request.auth.uid && request.resource.data.role == 'owner') ||
-           (get(invitePath(tid)).data.joinCode == request.resource.data.joinCode && request.resource.data.role == 'staff'));
+           (request.resource.data.role == 'staff' &&
+            request.resource.data.email == request.auth.token.email &&
+            request.resource.data.inviteId is string &&
+            existsAfter(invitePath(tid, request.resource.data.inviteId)) &&
+            getAfter(invitePath(tid, request.resource.data.inviteId)).data.status == 'used' &&
+            getAfter(invitePath(tid, request.resource.data.inviteId)).data.claimedBy == request.auth.uid));
         allow update, delete: if isOwner(tid) && uid != request.auth.uid;
       }
       match /private/{docId} {
         allow read: if isOwner(tid);
         allow create, update: if isOwnerAfter(tid);
         allow delete: if false;
+        match /invites/{inviteId} {
+          allow get: if signedIn();
+          allow list: if isOwner(tid);
+          allow create: if isOwnerAfter(tid) &&
+            request.resource.data.status == 'active' &&
+            request.resource.data.createdBy == request.auth.uid;
+          allow update: if
+            (isOwner(tid) && resource.data.status == 'active' &&
+              request.resource.data.status == 'revoked' &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt'])) ||
+            (signedIn() && resource.data.status == 'active' &&
+              request.resource.data.status == 'used' &&
+              request.resource.data.claimedBy == request.auth.uid &&
+              existsAfter(memberPath(tid, request.auth.uid)) &&
+              getAfter(memberPath(tid, request.auth.uid)).data.role == 'staff' &&
+              getAfter(memberPath(tid, request.auth.uid)).data.inviteId == inviteId &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'claimedBy', 'claimedAt']));
+          allow delete: if false;
+        }
       }
       match /auditLogs/{logId} {
         allow read: if isOwner(tid);
-        allow create: if isMember(tid) && validAuditLog();
+        allow create: if isMemberAfter(tid) && validAuditLog();
         allow update, delete: if false;
       }
       match /{collection}/{docId} {
