@@ -40,7 +40,7 @@ async function seedWorkspace() {
     });
     await setDoc(doc(db, 'tenants/t1/invoices/i1'), {
       number: 'INV-202612-C1', customerId: 'c1', customerName: 'Customer One',
-      period: '2026-12', amount: 100, paid: 0, status: 'unpaid',
+      period: '2026-12', amount: 100, paid: 0, status: 'unpaid', assignedStaffId: 'staff1',
       createdAt: new Date(), updatedAt: new Date()
     });
   });
@@ -129,7 +129,7 @@ test('invoice payment and collector identity must be written atomically', async 
   });
   batch.set(doc(db, 'tenants/t1/payments/pay1'), {
     customerId: 'c1', customerName: 'Customer One', invoiceId: 'i1',
-    invoiceNumber: 'INV-202612-C1', period: '2026-12', amount: 40,
+    invoiceNumber: 'INV-202612-C1', period: '2026-12', assignedStaffId: 'staff1', amount: 40,
     method: 'নগদ', note: '', collectedBy: 'staff1',
     collectedByEmail: 'staff@example.com', collectedByName: 'Staff',
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
@@ -152,7 +152,7 @@ test('payment replay, forged collector and payment deletion are rejected', async
   });
   batch.set(doc(db, 'tenants/t1/payments/pay1'), {
     customerId: 'c1', customerName: 'Customer One', invoiceId: 'i1',
-    invoiceNumber: 'INV-202612-C1', period: '2026-12', amount: 40,
+    invoiceNumber: 'INV-202612-C1', period: '2026-12', assignedStaffId: 'staff1', amount: 40,
     method: 'নগদ', note: '', collectedBy: 'staff1',
     collectedByEmail: 'staff@example.com', collectedByName: 'Staff',
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
@@ -185,7 +185,7 @@ test('staff cannot forge another collector identity', async () => {
   const db = env.authenticatedContext('staff1', { email: 'staff@example.com' }).firestore();
   await assertFails(setDoc(doc(db, 'tenants/t1/payments/forged'), {
     customerId: 'c1', customerName: 'Customer One', invoiceId: '',
-    invoiceNumber: '', period: '2026-12', amount: 10,
+    invoiceNumber: '', period: '2026-12', assignedStaffId: 'staff1', amount: 10,
     method: 'নগদ', note: '', collectedBy: 'owner1',
     collectedByEmail: 'owner@example.com', collectedByName: 'Owner',
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
