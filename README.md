@@ -21,7 +21,7 @@
 4. Enable **Authentication → Sign-in method → Email/Password**.
 5. Create a Cloud Firestore database.
 6. Install Firebase CLI, sign in, and clone this repository.
-7. Deploy Firestore rules: `firebase deploy --only firestore:rules`.
+7. Deploy Firestore rules: `firebase deploy --only firestore:rules,firestore:indexes`.
 8. Deploy the PWA: `firebase deploy --only hosting`.
 
 The `.firebaserc` file selects project ID `inab-bd` by default. Confirm that this is the intended Firebase project before deploying.
@@ -42,7 +42,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Internet package create/edit
 - Individual and bulk monthly invoice generation
 - Deterministic customer-month invoice IDs to prevent duplicate billing
-- Bulk invoice progress updates in small concurrent groups
+- Paginated bulk invoice generation with progress updates in small concurrent groups
 - Invoice payment allocation, partial payments and outstanding balances
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, dashboard totals, monthly reports and CSV export
