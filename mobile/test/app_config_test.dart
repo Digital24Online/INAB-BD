@@ -12,5 +12,6 @@ void main() {
     expect(isAllowedInabNavigation(Uri.parse('https://inab-bd.firebaseapp.com/')), isTrue);
     expect(isAllowedInabNavigation(Uri.parse('http://inab-bd.web.app/')), isFalse);
     expect(isAllowedInabNavigation(Uri.parse('https://evil.example/')), isFalse);
+    expect(isAllowedInabNavigation(Uri.parse('https://evil.firebaseapp.com/')), isFalse);
   });
 }
