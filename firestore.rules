@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
-    function invitePath(tid, inviteId) { return /databases/$(database)/documents/tenants/$(tid)/private/invites/$(inviteId); }
+    function invitePath(tid, inviteId) { return /databases/$(database)/documents/tenants/$(tid)/private/invite/invites/$(inviteId); }
     function invoicePath(tid, iid) { return /databases/$(database)/documents/tenants/$(tid)/invoices/$(iid); }
     function customerPath(tid, cid) { return /databases/$(database)/documents/tenants/$(tid)/customers/$(cid); }
     function paymentPath(tid, pid) { return /databases/$(database)/documents/tenants/$(tid)/payments/$(pid); }
