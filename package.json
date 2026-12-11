@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "check": "node --check app.js && node --check domain.js && node --check vite.config.js",
-    "test": "node --test",
+    "test": "node --test tests/domain.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-inab-bd \"node --test tests/firestore.rules.test.js\""
   },
   "dependencies": {
@@ -18,5 +18,7 @@
     "firebase-tools": "13.35.1",
     "vite": "6.0.7"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
