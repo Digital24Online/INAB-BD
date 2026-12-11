@@ -38,6 +38,12 @@ async function seedWorkspace() {
       assignedStaffId: 'staff1', assignedStaffName: 'Staff',
       createdAt: new Date(), updatedAt: new Date()
     });
+    await setDoc(doc(db, 'tenants/t1/customers/c2'), {
+      name: 'Unassigned Customer', phone: '01800000000', userId: 'pppoe-2',
+      address: 'Dhaka', monthlyFee: 900, status: 'active',
+      assignedStaffId: '', assignedStaffName: '',
+      createdAt: new Date(), updatedAt: new Date()
+    });
     await setDoc(doc(db, 'tenants/t1/invoices/i1'), {
       number: 'INV-202612-C1', customerId: 'c1', customerName: 'Customer One',
       period: '2026-12', amount: 100, paid: 0, status: 'unpaid', assignedStaffId: 'staff1',
@@ -66,6 +72,15 @@ test('staff can update connection status but cannot alter customer billing data'
   }));
   await assertFails(updateDoc(doc(db, 'tenants/t1/customers/c1'), {
     monthlyFee: 1, updatedAt: serverTimestamp()
+  }));
+});
+
+test('staff cannot read or modify customers assigned to another person', async () => {
+  await seedWorkspace();
+  const db = env.authenticatedContext('staff1', { email: 'staff@example.com' }).firestore();
+  await assertFails(getDoc(doc(db, 'tenants/t1/customers/c2')));
+  await assertFails(updateDoc(doc(db, 'tenants/t1/customers/c2'), {
+    status: 'inactive', updatedAt: serverTimestamp()
   }));
 });
 
