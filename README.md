@@ -36,6 +36,8 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Atomic workspace provisioning and retry-safe staff enrollment
 - Owner-only single-use staff invitation tokens, invite revocation, staff access removal, isolated member records and tenant membership rules
 - Firestore validation for customer-linked invoices/payments and transaction-bound invoice payment allocation
+- Owner reassignment is performed only by an App Check-protected server callable; Firestore rules reject direct client-side assignment changes
+- Firebase Storage rules restrict restore uploads to workspace owners, their own upload path, JSON content and files below 10 MB; client read/delete access is denied
 - Immutable payment history, protected settled invoices and owner-only package administration
 - Owner-only audit log; members cannot list other members or read private/audit collections
 - Hosting security headers (CSP, HSTS, frame denial, MIME and referrer protections)
@@ -60,6 +62,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Published starter Privacy Policy and Terms pages
 - Staff report separating Assigned Customers from Collected By payment totals
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
+- Android launcher uses the INAB BD brand icon; Cloud Functions target the supported Node.js 22 runtime
 - First-launch Firebase configuration form (stores only public web config in that browser)
 - Firebase Hosting deployment configuration and strict security headers
 
@@ -86,7 +89,8 @@ Security controls are defense-in-depth, not a guarantee that an internet-facing 
 ## Verification
 - Web: `npm install`, `npm run check`, `npm test`, `npm run build`.
 - Firestore Rules: `npm run test:rules` (Firebase Emulator).
-- Android: `cd mobile && flutter pub get && flutter analyze && flutter test`; the integrated GitHub Actions workflow also builds a release APK and verifies its signature, certificate fingerprint, package ID and version code.
+- Storage Rules: `npm run test:storage` (Firebase Firestore + Storage Emulators).
+- Android: `cd mobile && flutter pub get && flutter analyze && flutter test`; the integrated GitHub Actions workflow uses JDK 21, builds a release APK and verifies its signature, certificate fingerprint, package ID and version code.
 - For a stable production signing key, add GitHub Actions secrets `INAB_KEYSTORE_BASE64`, `INAB_KEYSTORE_PASSWORD`, `INAB_KEY_ALIAS` and optionally `INAB_KEY_PASSWORD`. Without them, CI generates an ephemeral test key; that APK is test-only and cannot be used for update-safe production distribution.
 
 
