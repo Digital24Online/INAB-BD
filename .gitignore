@@ -8,3 +8,11 @@ dist/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+**/.dart_tool/
+**/build/
+.flutter-plugins
+.flutter-plugins-dependencies
+android/key.properties
+**/*.jks
+**/*.keystore
