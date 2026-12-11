@@ -60,7 +60,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 ## Firestore data model
 - `tenants/{tenantId}`: ISP workspace metadata
 - `tenants/{tenantId}/members/{uid}`: membership and role
-- `tenants/{tenantId}/private/invites/{inviteId}`: owner-managed, single-use staff invitation tokens
+- `tenants/{tenantId}/private/invite/invites/{inviteId}`: owner-managed, single-use staff invitation tokens
 - Tenant subcollections: `customers`, `plans`, `invoices`, `payments`, `expenses`, `settings`, `auditLogs`
 - `users/{uid}/workspaces/{tenantId}`: the user's workspace list
 
