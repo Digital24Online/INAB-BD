@@ -3,6 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
+    function invitePath(tid) { return /databases/$(database)/documents/tenants/$(tid)/private/invite; }
     function isMember(tid) {
       return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
     }
@@ -26,11 +27,16 @@ service cloud.firestore {
         allow read: if isMember(tid) && (request.auth.uid == uid || isOwner(tid));
         allow create: if signedIn() && request.auth.uid == uid &&
           ((get(tenantPath(tid)).data.ownerId == request.auth.uid && request.resource.data.role == 'owner') ||
-           (get(tenantPath(tid)).data.joinCode == request.resource.data.joinCode && request.resource.data.role == 'staff'));
+           (get(invitePath(tid)).data.joinCode == request.resource.data.joinCode && request.resource.data.role == 'staff'));
         allow update, delete: if isOwner(tid) && uid != request.auth.uid;
       }
+      match /private/{docId} {
+        allow read: if isOwner(tid);
+        allow create, update: if isOwner(tid);
+        allow delete: if false;
+      }
       match /{collection}/{docId} {
-        allow read: if isMember(tid);
+        allow read: if isMember(tid) && collection != 'private';
         allow create, update, delete: if isMember(tid) &&
           collection in ['customers','plans','invoices','payments','expenses','settings'];
       }
