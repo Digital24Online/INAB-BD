@@ -17,6 +17,8 @@ INAB BD uses Firebase Authentication and tenant-scoped Cloud Firestore documents
 
 ## Client configuration
 
+New accounts require a password of at least 10 characters containing uppercase, lowercase and numeric characters. Firebase Authentication remains the server-side password verifier.
+
 The Firebase Web App configuration is public client configuration. It is not a secret and does not grant database access by itself. Never place Firebase Admin SDK service-account JSON, private keys, privileged API tokens or passwords in browser code, Git history, or the first-launch configuration form.
 
 ## Required production hardening
