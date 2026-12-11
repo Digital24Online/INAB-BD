@@ -116,7 +116,19 @@ jobs:
               text = text.replace("<manifest", '<manifest\n    xmlns:tools="http://schemas.android.com/tools"', 1)
               text = text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
           text = re.sub(r'android:label="[^"]+"', 'android:label="INAB BD"', text, count=1)
+          text = re.sub(r'android:icon="[^"]+"', 'android:icon="@drawable/inab_bd_icon"', text, count=1)
+          if 'android:icon="@drawable/inab_bd_icon"' not in text:
+              text = text.replace("<application", '<application android:icon="@drawable/inab_bd_icon"', 1)
           manifest.write_text(text)
+          icon = Path("android/app/src/main/res/drawable/inab_bd_icon.xml")
+          icon.parent.mkdir(parents=True, exist_ok=True)
+          icon.write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp" android:height="48dp"
+              android:viewportWidth="512" android:viewportHeight="512">
+              <path android:fillColor="#123b70" android:pathData="M112,0H400A112,112 0,0 1,512 112V400A112,112 0,0 1,400 512H112A112,112 0,0 1,0 400V112A112,112 0,0 1,112 0Z"/>
+              <path android:fillColor="#ffffff" android:pathData="M96,142H416V196H96Z M96,229H301V283H96Z M96,316H416V370H96Z"/>
+              <path android:fillColor="#55c5a1" android:pathData="M365,211A45,45 0,1 0,365 301A45,45 0,1 0,365 211Z"/>
+          </vector>""")
           gradle = Path("android/app/build.gradle.kts")
           text = gradle.read_text()
           text = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.inabbd.inab_bd"', text, count=1)
