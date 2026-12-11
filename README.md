@@ -32,7 +32,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Email/password registration, login, logout and password-reset email
 - Multiple ISP workspaces per user, workspace selection and workspace creation
 - Atomic workspace provisioning and retry-safe staff enrollment
-- Owner-only staff invite-code storage, isolated member records and tenant membership rules
+- Owner-only single-use staff invitation tokens, invite revocation, staff access removal, isolated member records and tenant membership rules
 - Firestore validation for customer-linked invoices/payments and transaction-bound invoice payment allocation
 - Immutable payment history, protected settled invoices and owner-only package administration
 - Owner-only audit log; members cannot list other members or read private/audit collections
