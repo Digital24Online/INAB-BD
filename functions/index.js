@@ -1,5 +1,5 @@
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore, Timestamp, FieldValue } = require('firebase-admin/firestore');
+const { getFirestore, Timestamp, FieldValue, FieldPath } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -204,7 +204,7 @@ exports.dailyWorkspaceBackup = onSchedule({
         const records = [];
         let cursor = null;
         while (true) {
-          let query = collectionRef.orderBy('__name__').limit(500);
+          let query = collectionRef.orderBy(FieldPath.documentId()).limit(500);
           if (cursor) query = query.startAfter(cursor);
           const page = await query.get();
           records.push(...page.docs.map(docSnap => ({ id: docSnap.id, data: encodeValue(docSnap.data()) })));
