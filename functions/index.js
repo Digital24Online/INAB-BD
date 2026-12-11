@@ -9,6 +9,7 @@ initializeApp();
 const db = getFirestore();
 const allowedCollections = new Set(['customers', 'plans', 'invoices', 'payments', 'expenses', 'auditLogs', 'settings']);
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_CLOUD_BACKUP_BYTES = 100 * 1024 * 1024;
 const MAX_DOCUMENTS = 20000;
 
 function decodeValue(value) {
@@ -217,7 +218,7 @@ exports.restoreScheduledWorkspaceBackup = onCall({
   const tenantRef = await requireWorkspaceOwner(request.auth.uid, tenantId);
   const file = getStorage().bucket().file(`inab-bd-backups/${tenantId}/${date}.json`);
   const [metadata] = await file.getMetadata().catch(() => [null]);
-  if (!metadata || metadata.contentType !== 'application/json' ||
+  if (!metadata || metadata.contentType !== 'application/json' || Number(metadata.size) > MAX_CLOUD_BACKUP_BYTES ||
       metadata.metadata?.tenantId !== tenantId || metadata.metadata?.backupDate !== date) {
     throw new HttpsError('not-found', 'এই তারিখের Cloud Backup পাওয়া যায়নি।');
   }
@@ -276,8 +277,7 @@ exports.dailyWorkspaceBackup = onSchedule({
       const destination = bucket.file(`inab-bd-backups/${tenantDoc.id}/${date}.json`);
       await destination.save(JSON.stringify(backup), {
         resumable: false,
-        contentType: 'application/json',
-        metadata: { metadata: { tenantId: tenantDoc.id, backupDate: date } }
+        metadata: { contentType: 'application/json', metadata: { tenantId: tenantDoc.id, backupDate: date } }
       });
       logger.info('Workspace backup completed', { tenantId: tenantDoc.id, collections: Object.keys(collections).length });
       const [oldFiles] = await bucket.getFiles({ prefix: `inab-bd-backups/${tenantDoc.id}/` });
