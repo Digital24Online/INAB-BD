@@ -38,3 +38,28 @@ export function reportTotals(rows) {
     expenses: totals.expenses + Number(row.expense || 0)
   }), { billed: 0, collected: 0, expenses: 0 });
 }
+export function validateWorkspaceBackup(payload) {
+  if (!payload || payload.format !== 'inab-bd-workspace-backup' || payload.version !== 1) {
+    throw new TypeError('Unsupported INAB BD backup format');
+  }
+  if (!payload.workspace || typeof payload.workspace.id !== 'string' || !payload.collections) {
+    throw new TypeError('Backup workspace metadata is missing');
+  }
+  const names = ['customers', 'plans', 'invoices', 'payments', 'expenses', 'members'];
+  const result = {};
+  for (const name of names) {
+    const rows = payload.collections[name];
+    if (!Array.isArray(rows)) throw new TypeError(`Backup collection is missing: ${name}`);
+    const seen = new Set();
+    for (const row of rows) {
+      if (!row || typeof row.id !== 'string' || !row.id || row.id.includes('/')) {
+        throw new TypeError(`Invalid document ID in ${name}`);
+      }
+      if (seen.has(row.id)) throw new TypeError(`Duplicate document ID in ${name}`);
+      seen.add(row.id);
+    }
+    result[name] = rows;
+  }
+  result.auditLogs = Array.isArray(payload.collections.auditLogs) ? payload.collections.auditLogs : [];
+  return result;
+}
