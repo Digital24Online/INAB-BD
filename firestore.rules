@@ -49,6 +49,15 @@ service cloud.firestore {
         ((request.resource.data.paid == resource.data.amount && request.resource.data.status == 'paid') ||
          (request.resource.data.paid < resource.data.amount && request.resource.data.status == 'partial'));
     }
+    function validAuditLog() {
+      return request.resource.data.actorId == request.auth.uid &&
+        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create'] &&
+        request.resource.data.targetType is string &&
+        request.resource.data.targetId is string &&
+        request.resource.data.summary is string &&
+        request.resource.data.summary.size() <= 160 &&
+        request.resource.data.createdAt is timestamp;
+    }
     function validRecord(c, tid) {
       return
         (c == 'customers' &&
@@ -107,10 +116,16 @@ service cloud.firestore {
         allow create, update: if isOwnerAfter(tid);
         allow delete: if false;
       }
+      match /auditLogs/{logId} {
+        allow read: if isOwner(tid);
+        allow create: if isMember(tid) && validAuditLog();
+        allow update, delete: if false;
+      }
       match /{collection}/{docId} {
-        allow read: if isMember(tid) && collection != 'private' && collection != 'members';
+        allow read: if isMember(tid) && collection != 'private' && collection != 'members' && collection != 'auditLogs';
         allow create: if isMember(tid) &&
           (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))) &&
+          (collection != 'plans' || isOwner(tid)) &&
           (collection != 'invoices' || request.resource.data.paid == 0);
         allow update: if isMember(tid) &&
           (collection == 'invoices'
@@ -118,6 +133,7 @@ service cloud.firestore {
               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt', 'lastPaymentId']) &&
               validInvoicePaymentUpdate(tid, docId)
             : collection != 'payments' &&
+              (collection != 'plans' || isOwner(tid)) &&
               (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))));
         allow delete: if isOwner(tid) &&
           (collection in ['customers', 'plans', 'expenses'] ||
