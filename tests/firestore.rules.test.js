@@ -32,8 +32,8 @@ async function seedWorkspace() {
     await setDoc(doc(db, 'tenants/t1/members/staff1'), {
       role: 'staff', email: 'staff@example.com', displayName: 'Staff'
     });
-    await setDoc(doc(db, 'tenants/t1/members/staff2'), {
-      role: 'staff', email: 'staff2@example.com', displayName: 'Staff Two'
+    await setDoc(doc(db, 'tenants/t1/members/staff3'), {
+      role: 'staff', email: 'staff3@example.com', displayName: 'Staff Three'
     });
     await setDoc(doc(db, 'tenants/t1/customers/c1'), {
       name: 'Customer One', phone: '01700000000', userId: 'pppoe-1',
@@ -91,7 +91,7 @@ test('customer staff reassignment is server-only and cannot bypass invoice recon
   await seedWorkspace();
   const owner = env.authenticatedContext('owner1', { email: 'owner@example.com' }).firestore();
   await assertFails(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
-    assignedStaffId: 'staff2', assignedStaffName: 'Staff Two',
+    assignedStaffId: 'staff3', assignedStaffName: 'Staff Three',
     updatedAt: serverTimestamp()
   }));
   await assertFails(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
