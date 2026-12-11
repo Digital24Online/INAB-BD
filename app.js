@@ -41,6 +41,8 @@ async function getAggregateFromServer(ref,aggregates){
 }
 function cfg(){try{return window.INAB_FIREBASE_CONFIG||JSON.parse(localStorage.getItem('inabFirebaseConfig')||'null')}catch{return null}}
 function updateNetworkStatus(){const status=document.getElementById('networkStatus');if(status)status.textContent=navigator.onLine?'Online':'Offline · Local cache'}
+window.addEventListener('online',updateNetworkStatus);
+window.addEventListener('offline',updateNetworkStatus);
 function msg(text,type='error'){const el=document.getElementById('flash');if(el){el.className=type;el.textContent=text;el.classList.remove('hidden');setTimeout(()=>el.classList.add('hidden'),5000)}else alert(text)}
 function path(c){return collection(db,'tenants',tenantId,c)}
 async function rows(c){const snap=await getDocs(query(path(c),orderBy('createdAt','desc'))).catch(async()=>getDocs(path(c)));return snap.docs.map(d=>({id:d.id,...d.data()}))}
