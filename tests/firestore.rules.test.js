@@ -32,6 +32,9 @@ async function seedWorkspace() {
     await setDoc(doc(db, 'tenants/t1/members/staff1'), {
       role: 'staff', email: 'staff@example.com', displayName: 'Staff'
     });
+    await setDoc(doc(db, 'tenants/t1/members/staff2'), {
+      role: 'staff', email: 'staff2@example.com', displayName: 'Staff Two'
+    });
     await setDoc(doc(db, 'tenants/t1/customers/c1'), {
       name: 'Customer One', phone: '01700000000', userId: 'pppoe-1',
       address: 'Dhaka', monthlyFee: 1000, status: 'active',
@@ -84,16 +87,19 @@ test('staff cannot read or modify customers assigned to another person', async (
   }));
 });
 
-test('owners can assign customers only to staff in the same workspace', async () => {
+test('customer staff reassignment is server-only and cannot bypass invoice reconciliation', async () => {
   await seedWorkspace();
   const owner = env.authenticatedContext('owner1', { email: 'owner@example.com' }).firestore();
-  await assertSucceeds(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
-    assignedStaffId: 'staff1', assignedStaffName: 'Staff',
+  await assertFails(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
+    assignedStaffId: 'staff2', assignedStaffName: 'Staff Two',
     updatedAt: serverTimestamp()
   }));
   await assertFails(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
     assignedStaffId: 'unknown-user', assignedStaffName: 'Unknown',
     updatedAt: serverTimestamp()
+  }));
+  await assertSucceeds(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
+    name: 'Updated Customer Name', updatedAt: serverTimestamp()
   }));
 });
 
