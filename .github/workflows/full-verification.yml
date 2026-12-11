@@ -89,11 +89,11 @@ jobs:
         with:
           channel: stable
 
-      - name: Set up Java 17
+      - name: Set up Java 21 for Android lint and release build
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Create Android project from native app source
         run: |
