@@ -45,7 +45,7 @@ Before real customer data is entered:
 
 - No client-side application can promise that it is impossible to attack. Security depends on correct Firebase configuration, deployed rules, account protection, monitoring and operational response.
 - The latest rules and Hosting headers in this repository are not live until deployed to the intended Firebase project.
-- App Check, scheduled backup/restore functions and starter policy pages are implemented in source but are not active until the owner configures the reCAPTCHA site key, creates Storage, enables billing/APIs and deploys them. Restore and staff reassignment callables reject requests without a valid App Check token.
+- App Check, scheduled backup/restore functions and starter policy pages are implemented in source but are not live until Hosting, Storage rules and Functions are deployed. Restore and staff reassignment callables reject requests without a valid App Check token; scheduled backups require the default Storage bucket, Cloud Scheduler and billing/APIs.
 - Audit history is append-only under the deployed rules, but events originate in the client and are not a tamper-proof or server-verified compliance ledger. A compromised or malicious member client could submit misleading event entries. Privileged Firebase project administrators can also change project configuration and deployed rules.
 - Staff accounts currently share the staff permission set. Fine-grained per-feature permissions are not yet implemented.
 - The PWA requires an internet connection for live authentication and billing data. Offline shell availability is not offline database synchronization.
