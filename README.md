@@ -16,7 +16,7 @@
 ## Firebase setup and deployment
 1. Open the existing Firebase project **inab-bd**.
 2. Register a Firebase Web App and copy its web configuration.
-3. Copy `firebase-config.example.js` to `firebase-config.js` and replace every placeholder. The real config file is git-ignored.
+3. On first launch, enter the Firebase Web App values in the in-app setup screen. Alternatively, copy `firebase-config.example.js` to `firebase-config.js` and replace every placeholder; the real config file is git-ignored.
 4. Enable **Authentication → Sign-in method → Email/Password**.
 5. Create a Cloud Firestore database.
 6. Install Firebase CLI, sign in, and clone this repository.
@@ -41,6 +41,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, dashboard totals, monthly reports and CSV export
 - PWA manifest, app icon, service-worker application-shell caching
+- First-launch Firebase configuration form (stores only public web config in that browser)
 - Firebase Hosting deployment configuration and baseline security headers
 
 ## Firestore data model
@@ -53,7 +54,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 Firestore rules enforce membership at the tenant boundary. The service worker caches the application shell only; live authentication and billing data require an internet connection.
 
 ## Remaining production requirements
-- Supply the actual Firebase Web App configuration locally.
+- Enter the actual Firebase Web App configuration in the first-launch setup screen (or supply `firebase-config.js` locally).
 - Create/confirm Firestore in the Firebase Console and deploy the included rules.
 - Deploy Hosting and verify the live domain and Authentication authorized domains.
 - Prepare privacy policy and terms, monitoring, scheduled backups, support and operational processes.
