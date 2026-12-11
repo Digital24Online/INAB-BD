@@ -26,11 +26,26 @@ service cloud.firestore {
         existsAfter(memberPath(tid, request.auth.uid)) &&
         getAfter(memberPath(tid, request.auth.uid)).data.role in ['owner', 'staff'];
     }
+    function validAssignedStaff(tid) {
+      return !('assignedStaffId' in request.resource.data) ||
+        request.resource.data.assignedStaffId == '' ||
+        (request.resource.data.assignedStaffId is string &&
+         exists(memberPath(tid, request.resource.data.assignedStaffId)) &&
+         get(memberPath(tid, request.resource.data.assignedStaffId)).data.role == 'staff');
+    }
     function validPeriod(value) {
       return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
     }
     function validPayment(tid) {
       return request.resource.data.customerId is string &&
+        request.resource.data.collectedBy == request.auth.uid &&
+        request.resource.data.collectedByEmail == request.auth.token.email &&
+        request.resource.data.collectedByName is string &&
+        request.resource.data.collectedByName.size() <= 120 &&
+        request.resource.data.method is string &&
+        request.resource.data.method.size() <= 32 &&
+        request.resource.data.note is string &&
+        request.resource.data.note.size() <= 500 &&
         exists(customerPath(tid, request.resource.data.customerId)) &&
         validPeriod(request.resource.data.period) &&
         request.resource.data.amount is number &&
@@ -69,12 +84,17 @@ service cloud.firestore {
       return
         (c == 'customers' &&
           request.resource.data.name is string &&
-          request.resource.data.phone is string &&
+          request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120 &&
+          request.resource.data.phone is string && request.resource.data.phone.size() <= 30 &&
+          request.resource.data.userId is string && request.resource.data.userId.size() <= 120 &&
+          request.resource.data.address is string && request.resource.data.address.size() <= 300 &&
+          validAssignedStaff(tid) &&
           request.resource.data.monthlyFee is number &&
           request.resource.data.monthlyFee >= 0 &&
           request.resource.data.status in ['active', 'inactive']) ||
         (c == 'plans' &&
-          request.resource.data.name is string &&
+          request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+          request.resource.data.speed is string && request.resource.data.speed.size() <= 40 &&
           request.resource.data.price is number &&
           request.resource.data.price > 0) ||
         (c == 'invoices' &&
@@ -92,7 +112,8 @@ service cloud.firestore {
            (request.resource.data.paid > 0 && request.resource.data.paid < request.resource.data.amount && request.resource.data.status == 'partial'))) ||
         (c == 'payments' && validPayment(tid)) ||
         (c == 'expenses' &&
-          request.resource.data.category is string &&
+          request.resource.data.category is string && request.resource.data.category.size() > 0 && request.resource.data.category.size() <= 80 &&
+          request.resource.data.note is string && request.resource.data.note.size() <= 500 &&
           validPeriod(request.resource.data.period) &&
           request.resource.data.amount is number &&
           request.resource.data.amount > 0);
@@ -158,15 +179,19 @@ service cloud.firestore {
         allow create: if isMember(tid) &&
           (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))) &&
           (collection != 'plans' || isOwner(tid)) &&
-          (collection != 'invoices' || request.resource.data.paid == 0);
+          (collection != 'invoices' || request.resource.data.paid == 0) &&
+          (collection != 'customers' || isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid);
         allow update: if isMember(tid) &&
           (collection == 'invoices'
             ? validRecord(collection, tid) &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt', 'lastPaymentId']) &&
               validInvoicePaymentUpdate(tid, docId)
-            : collection != 'payments' &&
-              (collection != 'plans' || isOwner(tid)) &&
-              (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))));
+            : collection == 'customers'
+              ? validRecord(collection, tid) &&
+                (isOwner(tid) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+              : collection != 'payments' &&
+                (collection != 'plans' || isOwner(tid)) &&
+                (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))));
         allow delete: if isOwner(tid) &&
           (collection in ['customers', 'plans', 'expenses'] ||
            (collection == 'invoices' && resource.data.paid == 0));
