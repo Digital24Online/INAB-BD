@@ -5,12 +5,54 @@ service cloud.firestore {
     function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
     function invitePath(tid) { return /databases/$(database)/documents/tenants/$(tid)/private/invite; }
     function memberPath(tid, uid) { return /databases/$(database)/documents/tenants/$(tid)/members/$(uid); }
-    function isOwnerAfter(tid) { return signedIn() && existsAfter(memberPath(tid, request.auth.uid)) && getAfter(memberPath(tid, request.auth.uid)).data.role == 'owner'; }
+    function isOwnerAfter(tid) {
+      return signedIn() &&
+        existsAfter(memberPath(tid, request.auth.uid)) &&
+        getAfter(memberPath(tid, request.auth.uid)).data.role == 'owner';
+    }
     function isMember(tid) {
-      return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
+      return signedIn() &&
+        exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
     }
     function isOwner(tid) {
-      return isMember(tid) && get(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid)).data.role == 'owner';
+      return isMember(tid) &&
+        get(memberPath(tid, request.auth.uid)).data.role == 'owner';
+    }
+    function validPeriod(value) {
+      return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+    function validRecord(c) {
+      return
+        (c == 'customers' &&
+          request.resource.data.name is string &&
+          request.resource.data.phone is string &&
+          request.resource.data.monthlyFee is number &&
+          request.resource.data.monthlyFee >= 0 &&
+          request.resource.data.status in ['active', 'inactive']) ||
+        (c == 'plans' &&
+          request.resource.data.name is string &&
+          request.resource.data.price is number &&
+          request.resource.data.price > 0) ||
+        (c == 'invoices' &&
+          request.resource.data.customerId is string &&
+          request.resource.data.customerName is string &&
+          validPeriod(request.resource.data.period) &&
+          request.resource.data.amount is number &&
+          request.resource.data.amount > 0 &&
+          request.resource.data.paid is number &&
+          request.resource.data.paid >= 0 &&
+          request.resource.data.paid <= request.resource.data.amount &&
+          request.resource.data.status in ['unpaid', 'partial', 'paid']) ||
+        (c == 'payments' &&
+          request.resource.data.customerId is string &&
+          validPeriod(request.resource.data.period) &&
+          request.resource.data.amount is number &&
+          request.resource.data.amount > 0) ||
+        (c == 'expenses' &&
+          request.resource.data.category is string &&
+          validPeriod(request.resource.data.period) &&
+          request.resource.data.amount is number &&
+          request.resource.data.amount > 0);
     }
     match /users/{uid} {
       allow read, create, update: if signedIn() && request.auth.uid == uid;
@@ -40,8 +82,14 @@ service cloud.firestore {
       }
       match /{collection}/{docId} {
         allow read: if isMember(tid) && collection != 'private';
-        allow create, update, delete: if isMember(tid) &&
-          collection in ['customers','plans','invoices','payments','expenses','settings'];
+        allow create: if isMember(tid) &&
+          (validRecord(collection) || (collection == 'settings' && isOwner(tid)));
+        allow update: if isMember(tid) &&
+          (validRecord(collection) || (collection == 'settings' && isOwner(tid))) &&
+          (collection != 'invoices' || isOwner(tid) ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt']));
+        allow delete: if isOwner(tid) &&
+          collection in ['customers', 'plans', 'invoices', 'payments', 'expenses', 'settings'];
       }
     }
   }
