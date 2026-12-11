@@ -35,13 +35,18 @@ function validateBackup(payload, tenantId) {
     if (!Array.isArray(records)) throw new HttpsError('invalid-argument', 'Backup collection সঠিক নয়: ' + name);
     const seen = new Set();
     for (const record of records) {
-      if (!record || typeof record.id !== 'string' || !record.id || record.id.includes('/') ||
-          !record.data || typeof record.data !== 'object' || Array.isArray(record.data)) {
+      if (!record || typeof record.id !== 'string' || !record.id || record.id.includes('/')) {
         throw new HttpsError('invalid-argument', 'Backup-এ অবৈধ record আছে: ' + name);
       }
       if (seen.has(record.id)) throw new HttpsError('invalid-argument', 'একই collection-এ duplicate document ID আছে।');
       seen.add(record.id);
-      prepared.push({ name, id: record.id, data: decodeValue(record.data) });
+      const recordData = record.data && typeof record.data === 'object' && !Array.isArray(record.data)
+        ? record.data
+        : Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'id'));
+      if (!recordData || typeof recordData !== 'object' || Array.isArray(recordData)) {
+        throw new HttpsError('invalid-argument', 'Backup record data সঠিক নয়: ' + name);
+      }
+      prepared.push({ name, id: record.id, data: decodeValue(recordData) });
       count++;
       if (count > MAX_DOCUMENTS) throw new HttpsError('resource-exhausted', 'একবারে সর্বোচ্চ ২০,০০০টি record restore করা যাবে।');
     }
@@ -155,8 +160,14 @@ exports.dailyWorkspaceBackup = onSchedule({
       logger.info('Workspace backup completed', { tenantId: tenantDoc.id, collections: Object.keys(collections).length });
       const [oldFiles] = await bucket.getFiles({ prefix: `inab-bd-backups/${tenantDoc.id}/` });
       const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-      await Promise.all(oldFiles.filter(item => item.name !== destination.name && Date.parse(item.metadata?.timeCreated || '') < cutoff)
-        .map(item => item.delete().catch(error => logger.warn('Backup retention cleanup failed', { file: item.name, error: String(error) }))));
+      await Promise.all(oldFiles.filter(item => item.name !== destination.name).map(async item => {
+        try {
+          const [meta] = await item.getMetadata();
+          if (Date.parse(meta.timeCreated || '') < cutoff) await item.delete();
+        } catch (error) {
+          logger.warn('Backup retention cleanup failed', { file: item.name, error: String(error) });
+        }
+      }));
     } catch (error) {
       logger.error('Workspace backup failed', { tenantId: tenantDoc.id, error: String(error) });
     }
