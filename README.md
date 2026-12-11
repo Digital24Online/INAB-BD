@@ -46,9 +46,9 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Invoice payment allocation, partial payments and outstanding balances
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, dashboard totals, monthly reports and CSV export
-- PWA manifest, app icon, service-worker application-shell caching
+- PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
 - First-launch Firebase configuration form (stores only public web config in that browser)
-- Firebase Hosting deployment configuration and baseline security headers
+- Firebase Hosting deployment configuration and strict security headers
 
 ## Firestore data model
 - `tenants/{tenantId}`: ISP workspace metadata
@@ -57,7 +57,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Tenant subcollections: `customers`, `plans`, `invoices`, `payments`, `expenses`, `settings`, `auditLogs`
 - `users/{uid}/workspaces/{tenantId}`: the user's workspace list
 
-Firestore rules enforce membership at the tenant boundary. The service worker caches the application shell only; live authentication and billing data require an internet connection.
+Firestore rules enforce membership at the tenant boundary. The service worker caches local application-shell files only. Firebase SDK loading, authentication and live billing data require an internet connection; full offline operation is not implemented.
 
 ## Remaining production requirements
 - Enter the actual Firebase Web App configuration in the first-launch setup screen (or supply `firebase-config.js` locally).
