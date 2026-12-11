@@ -294,4 +294,18 @@ exports.dailyWorkspaceBackup = onSchedule({
       logger.error('Workspace backup failed', { tenantId: tenantDoc.id, error: String(error) });
     }
   }
+  try {
+    const [stagedFiles] = await bucket.getFiles({ prefix: 'restore-requests/', maxResults: 1000 });
+    const staleBefore = Date.now() - 24 * 60 * 60 * 1000;
+    await Promise.all(stagedFiles.map(async file => {
+      try {
+        const [meta] = await file.getMetadata();
+        if (Date.parse(meta.timeCreated || '') < staleBefore) await file.delete();
+      } catch (error) {
+        logger.warn('Stale restore upload cleanup failed', { file: file.name, error: String(error) });
+      }
+    }));
+  } catch (error) {
+    logger.warn('Restore upload cleanup could not run', { error: String(error) });
+  }
 });
