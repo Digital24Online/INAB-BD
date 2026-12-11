@@ -38,8 +38,10 @@ service cloud.firestore {
     }
     function validPayment(tid) {
       return request.resource.data.customerId is string &&
-        request.resource.data.collectedBy == request.auth.uid &&
-        request.resource.data.collectedByEmail == request.auth.token.email &&
+        request.resource.data.collectedBy is string &&
+        exists(memberPath(tid, request.resource.data.collectedBy)) &&
+        request.resource.data.collectedByEmail == get(memberPath(tid, request.resource.data.collectedBy)).data.email &&
+        (isOwner(tid) || request.resource.data.collectedBy == request.auth.uid) &&
         request.resource.data.collectedByName is string &&
         request.resource.data.collectedByName.size() <= 120 &&
         request.resource.data.method is string &&
@@ -75,7 +77,7 @@ service cloud.firestore {
     function validAuditLog() {
       return request.resource.data.actorId == request.auth.uid &&
         request.resource.data.actorEmail == request.auth.token.email &&
-        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create', 'staff.remove', 'staff.join', 'staff.invite.create', 'staff.invite.revoke'] &&
+        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create', 'staff.remove', 'staff.join', 'staff.invite.create', 'staff.invite.revoke', 'workspace.restore'] &&
         request.resource.data.targetType is string &&
         request.resource.data.targetId is string &&
         request.resource.data.summary is string &&
