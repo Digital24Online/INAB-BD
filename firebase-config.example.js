@@ -1,4 +1,5 @@
-// Copy this file to firebase-config.js and paste the Web App config from Firebase Console.
+// Reference only: enter these public Web App values in the first-launch setup screen.
+// App Check site key and Storage bucket can also be configured in Owner > Backup settings.
 // Never put service-account credentials or private keys in this file.
 export const firebaseConfig = {
   apiKey: "YOUR_FIREBASE_WEB_API_KEY",
