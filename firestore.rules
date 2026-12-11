@@ -27,7 +27,7 @@ service cloud.firestore {
         validPeriod(request.resource.data.period) &&
         request.resource.data.amount is number &&
         request.resource.data.amount > 0 &&
-        (request.resource.data.invoiceId == null ||
+        (request.resource.data.invoiceId == null || request.resource.data.invoiceId == '' ||
           (request.resource.data.invoiceId is string &&
            exists(invoicePath(tid, request.resource.data.invoiceId)) &&
            get(invoicePath(tid, request.resource.data.invoiceId)).data.customerId == request.resource.data.customerId &&
@@ -94,7 +94,7 @@ service cloud.firestore {
         allow create: if isMember(tid) &&
           (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid)));
         allow update: if isMember(tid) &&
-          (validRecord(collection) || (collection == 'settings' && isOwner(tid))) &&
+          (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))) &&
           (collection != 'invoices' || isOwner(tid) ||
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt']));
         allow delete: if isOwner(tid) &&
