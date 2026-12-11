@@ -6,7 +6,8 @@
 - Bangla-first responsive Progressive Web App (PWA)
 - Installable from supported Android, iPhone, Windows and macOS browsers
 - Firebase Authentication (Email/Password) and Cloud Firestore
-- Tenant-scoped ISP workspaces and BDT currency formatting
+- Tenant-scoped ISP workspaces, owner/staff permissions and BDT currency formatting
+- Owner-only, append-only activity/security history for customer, package, invoice, payment and expense changes
 
 ## Repository and branch
 - Repository: `Digital24Online/INAB-BD`
@@ -31,7 +32,12 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Email/password registration, login, logout and password-reset email
 - Multiple ISP workspaces per user, workspace selection and workspace creation
 - Atomic workspace provisioning and retry-safe staff enrollment
-- Owner-only staff invite-code storage and tenant membership rules
+- Owner-only staff invite-code storage, isolated member records and tenant membership rules
+- Firestore validation for customer-linked invoices/payments and transaction-bound invoice payment allocation
+- Immutable payment history, protected settled invoices and owner-only package administration
+- Owner-only audit log; members cannot list other members or read private/audit collections
+- Hosting security headers (CSP, HSTS, frame denial, MIME and referrer protections)
+- Service worker caches only the public application shell, never arbitrary same-origin responses
 - Customer records, package selection, monthly fee and activate/suspend controls
 - Internet package create/edit
 - Individual and bulk monthly invoice generation
@@ -61,4 +67,4 @@ Firestore rules enforce membership at the tenant boundary. The service worker ca
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
 - This repository is a PWA/web application, not separate native Android, iOS, Windows or macOS binaries.
 
-The seven explicitly deferred checks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature and APK Package verification) have not been run.
+Security controls are defense-in-depth, not a guarantee that an internet-facing application can never be attacked. Review `SECURITY.md` and complete the production controls before handling real customer data.\n\nThe seven explicitly deferred checks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature and APK Package verification) have not been run.
