@@ -5,6 +5,8 @@ service cloud.firestore {
     function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
     function invitePath(tid) { return /databases/$(database)/documents/tenants/$(tid)/private/invite; }
     function invoicePath(tid, iid) { return /databases/$(database)/documents/tenants/$(tid)/invoices/$(iid); }
+    function customerPath(tid, cid) { return /databases/$(database)/documents/tenants/$(tid)/customers/$(cid); }
+    function paymentPath(tid, pid) { return /databases/$(database)/documents/tenants/$(tid)/payments/$(pid); }
     function memberPath(tid, uid) { return /databases/$(database)/documents/tenants/$(tid)/members/$(uid); }
     function isOwnerAfter(tid) {
       return signedIn() &&
@@ -24,6 +26,7 @@ service cloud.firestore {
     }
     function validPayment(tid) {
       return request.resource.data.customerId is string &&
+        exists(customerPath(tid, request.resource.data.customerId)) &&
         validPeriod(request.resource.data.period) &&
         request.resource.data.amount is number &&
         request.resource.data.amount > 0 &&
@@ -33,6 +36,18 @@ service cloud.firestore {
            get(invoicePath(tid, request.resource.data.invoiceId)).data.customerId == request.resource.data.customerId &&
            getAfter(invoicePath(tid, request.resource.data.invoiceId)).data.paid ==
              get(invoicePath(tid, request.resource.data.invoiceId)).data.paid + request.resource.data.amount));
+    }
+    function validInvoicePaymentUpdate(tid, invoiceId) {
+      let paymentId = request.resource.data.lastPaymentId;
+      return paymentId is string &&
+        existsAfter(paymentPath(tid, paymentId)) &&
+        getAfter(paymentPath(tid, paymentId)).data.invoiceId == invoiceId &&
+        getAfter(paymentPath(tid, paymentId)).data.customerId == resource.data.customerId &&
+        getAfter(paymentPath(tid, paymentId)).data.amount == request.resource.data.paid - resource.data.paid &&
+        request.resource.data.paid > resource.data.paid &&
+        request.resource.data.paid <= resource.data.amount &&
+        ((request.resource.data.paid == resource.data.amount && request.resource.data.status == 'paid') ||
+         (request.resource.data.paid < resource.data.amount && request.resource.data.status == 'partial'));
     }
     function validRecord(c, tid) {
       return
@@ -48,6 +63,7 @@ service cloud.firestore {
           request.resource.data.price > 0) ||
         (c == 'invoices' &&
           request.resource.data.customerId is string &&
+          exists(customerPath(tid, request.resource.data.customerId)) &&
           request.resource.data.customerName is string &&
           validPeriod(request.resource.data.period) &&
           request.resource.data.amount is number &&
@@ -55,7 +71,9 @@ service cloud.firestore {
           request.resource.data.paid is number &&
           request.resource.data.paid >= 0 &&
           request.resource.data.paid <= request.resource.data.amount &&
-          request.resource.data.status in ['unpaid', 'partial', 'paid']) ||
+          ((request.resource.data.paid == 0 && request.resource.data.status == 'unpaid') ||
+           (request.resource.data.paid == request.resource.data.amount && request.resource.data.status == 'paid') ||
+           (request.resource.data.paid > 0 && request.resource.data.paid < request.resource.data.amount && request.resource.data.status == 'partial'))) ||
         (c == 'payments' && validPayment(tid)) ||
         (c == 'expenses' &&
           request.resource.data.category is string &&
@@ -90,13 +108,17 @@ service cloud.firestore {
         allow delete: if false;
       }
       match /{collection}/{docId} {
-        allow read: if isMember(tid) && collection != 'private';
+        allow read: if isMember(tid) && collection != 'private' && collection != 'members';
         allow create: if isMember(tid) &&
-          (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid)));
-        allow update: if isMember(tid) &&
           (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))) &&
-          (collection != 'invoices' || isOwner(tid) ||
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt']));
+          (collection != 'invoices' || request.resource.data.paid == 0);
+        allow update: if isMember(tid) &&
+          (collection == 'invoices'
+            ? validRecord(collection, tid) &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt', 'lastPaymentId']) &&
+              validInvoicePaymentUpdate(tid, docId)
+            : collection != 'payments' &&
+              (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))));
         allow delete: if isOwner(tid) &&
           (collection in ['customers', 'plans', 'expenses'] ||
            (collection == 'invoices' && resource.data.paid == 0));
