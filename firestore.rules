@@ -4,6 +4,8 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
     function invitePath(tid) { return /databases/$(database)/documents/tenants/$(tid)/private/invite; }
+    function memberPath(tid, uid) { return /databases/$(database)/documents/tenants/$(tid)/members/$(uid); }
+    function isOwnerAfter(tid) { return signedIn() && existsAfter(memberPath(tid, request.auth.uid)) && getAfter(memberPath(tid, request.auth.uid)).data.role == 'owner'; }
     function isMember(tid) {
       return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
     }
@@ -26,13 +28,13 @@ service cloud.firestore {
       match /members/{uid} {
         allow read: if isMember(tid) && (request.auth.uid == uid || isOwner(tid));
         allow create: if signedIn() && request.auth.uid == uid &&
-          ((get(tenantPath(tid)).data.ownerId == request.auth.uid && request.resource.data.role == 'owner') ||
+          ((getAfter(tenantPath(tid)).data.ownerId == request.auth.uid && request.resource.data.role == 'owner') ||
            (get(invitePath(tid)).data.joinCode == request.resource.data.joinCode && request.resource.data.role == 'staff'));
         allow update, delete: if isOwner(tid) && uid != request.auth.uid;
       }
       match /private/{docId} {
         allow read: if isOwner(tid);
-        allow create, update: if isOwner(tid);
+        allow create, update: if isOwnerAfter(tid);
         allow delete: if false;
       }
       match /{collection}/{docId} {
