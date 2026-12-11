@@ -53,7 +53,7 @@ service cloud.firestore {
     function validAuditLog() {
       return request.resource.data.actorId == request.auth.uid &&
         request.resource.data.actorEmail == request.auth.token.email &&
-        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create'] &&
+        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create', 'staff.remove'] &&
         request.resource.data.targetType is string &&
         request.resource.data.targetId is string &&
         request.resource.data.summary is string &&
@@ -96,7 +96,8 @@ service cloud.firestore {
       allow read, create, update: if signedIn() && request.auth.uid == uid;
       allow delete: if false;
       match /workspaces/{tid} {
-        allow read, create, update, delete: if signedIn() && request.auth.uid == uid;
+        allow read, create, update: if signedIn() && request.auth.uid == uid;
+        allow delete: if (signedIn() && request.auth.uid == uid) || isOwner(tid);
       }
     }
     match /tenants/{tid} {
