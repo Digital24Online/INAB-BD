@@ -67,4 +67,6 @@ Firestore rules enforce membership at the tenant boundary. The service worker ca
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
 - This repository is a PWA/web application, not separate native Android, iOS, Windows or macOS binaries.
 
-Security controls are defense-in-depth, not a guarantee that an internet-facing application can never be attacked. Review `SECURITY.md` and complete the production controls before handling real customer data.\n\nThe seven explicitly deferred checks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature and APK Package verification) have not been run.
+Security controls are defense-in-depth, not a guarantee that an internet-facing application can never be attacked. Review `SECURITY.md` and complete the production controls before handling real customer data.
+
+The seven explicitly deferred checks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature and APK Package verification) have not been run.
