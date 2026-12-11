@@ -17,7 +17,7 @@
 ## Firebase setup and deployment
 1. Open the existing Firebase project **inab-bd**.
 2. Register a Firebase Web App and copy its web configuration.
-3. On first launch, enter the Firebase Web App values in the in-app setup screen. Alternatively, copy `firebase-config.example.js` to `firebase-config.js` and replace every placeholder; the real config file is git-ignored.
+3. On first launch, enter the Firebase Web App values in the in-app setup screen. The `firebase-config.example.js` file is a reference for the required public fields; the running app stores the entered config in that browser profile.
 4. Enable **Authentication → Sign-in method → Email/Password**.
 5. Create a Cloud Firestore database.
 6. Install Firebase CLI, sign in, and clone this repository.
