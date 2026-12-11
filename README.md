@@ -31,11 +31,11 @@ Do not put service-account JSON, private keys, or admin credentials in browser c
 - Bulk monthly invoice generation with duplicate-month protection
 - Invoice generation, payment collection, atomic invoice payment allocation and outstanding balance
 - Expense recording and monthly report
-- Staff member enrollment using workspace ID + join code
+- Staff member enrollment using workspace ID + join code (join code is owner-only)
 
 ## Data model
 `tenants/{tenantId}` stores workspace metadata.
-`tenants/{tenantId}/members/{uid}` stores membership and role.
+`tenants/{tenantId}/members/{uid}` stores membership and role. The staff join code is stored separately in the owner-only `tenants/{tenantId}/private/invite` document.
 `customers`, `plans`, `invoices`, `payments`, `expenses`, and `settings` are tenant subcollections.
 All application records are scoped to the selected tenant. Firestore rules enforce membership at the tenant boundary.
 
