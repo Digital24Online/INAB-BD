@@ -69,6 +69,19 @@ test('staff can update connection status but cannot alter customer billing data'
   }));
 });
 
+test('owners can assign customers only to staff in the same workspace', async () => {
+  await seedWorkspace();
+  const owner = env.authenticatedContext('owner1', { email: 'owner@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
+    assignedStaffId: 'staff1', assignedStaffName: 'Staff',
+    updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(owner, 'tenants/t1/customers/c1'), {
+    assignedStaffId: 'unknown-user', assignedStaffName: 'Unknown',
+    updatedAt: serverTimestamp()
+  }));
+});
+
 test('staff cannot create or change internet packages', async () => {
   await seedWorkspace();
   const db = env.authenticatedContext('staff1', { email: 'staff@example.com' }).firestore();
@@ -150,6 +163,19 @@ test('payment replay, forged collector and payment deletion are rejected', async
     createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
+  const replay = writeBatch(db);
+  replay.update(doc(db, 'tenants/t1/invoices/i1'), {
+    paid: 80, status: 'partial', lastPaymentId: 'pay1',
+    updatedAt: serverTimestamp()
+  });
+  replay.set(doc(db, 'tenants/t1/payments/pay2'), {
+    customerId: 'c1', customerName: 'Customer One', invoiceId: 'i1',
+    invoiceNumber: 'INV-202612-C1', period: '2026-12', amount: 40,
+    method: 'নগদ', note: '', collectedBy: 'staff1',
+    collectedByEmail: 'staff@example.com', collectedByName: 'Staff',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  });
+  await assertFails(replay.commit());
   await assertFails(deleteDoc(doc(db, 'tenants/t1/payments/pay1')));
   await assertFails(updateDoc(doc(db, 'tenants/t1/payments/pay1'), { amount: 1 }));
 });
