@@ -98,7 +98,8 @@ service cloud.firestore {
           (collection != 'invoices' || isOwner(tid) ||
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt']));
         allow delete: if isOwner(tid) &&
-          collection in ['customers', 'plans', 'invoices', 'payments', 'expenses', 'settings'];
+          (collection in ['customers', 'plans', 'expenses'] ||
+           (collection == 'invoices' && resource.data.paid == 0));
       }
     }
   }
