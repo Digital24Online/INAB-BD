@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
+    function isMember(tid) {
+      return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
+    }
+    function isOwner(tid) {
+      return isMember(tid) && get(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid)).data.role == 'owner';
+    }
+    match /users/{uid} {
+      allow read, create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if false;
+      match /workspaces/{tid} {
+        allow read, create, update, delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+    match /tenants/{tid} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow get: if isMember(tid);
+      allow list: if false;
+      allow update: if isOwner(tid) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if false;
+      match /members/{uid} {
+        allow read: if isMember(tid) && (request.auth.uid == uid || isOwner(tid));
+        allow create: if signedIn() && request.auth.uid == uid &&
+          ((get(tenantPath(tid)).data.ownerId == request.auth.uid && request.resource.data.role == 'owner') ||
+           (get(tenantPath(tid)).data.joinCode == request.resource.data.joinCode && request.resource.data.role == 'staff'));
+        allow update, delete: if isOwner(tid) && uid != request.auth.uid;
+      }
+      match /{collection}/{docId} {
+        allow read: if isMember(tid);
+        allow create, update, delete: if isMember(tid) &&
+          collection in ['customers','plans','invoices','payments','expenses','settings'];
+      }
+    }
+  }
+}
