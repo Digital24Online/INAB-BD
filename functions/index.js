@@ -108,6 +108,68 @@ exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds:
   return { restored: written, skippedCollections: ['members', 'private invitations'] };
 });
 
+exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '512MiB' }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
+  const { tenantId, customerId, assignedStaffId = '', assignedStaffName = '' } = request.data || {};
+  if (typeof tenantId !== 'string' || !tenantId || typeof customerId !== 'string' || !customerId ||
+      typeof assignedStaffId !== 'string' || typeof assignedStaffName !== 'string' ||
+      assignedStaffName.length > 120) {
+    throw new HttpsError('invalid-argument', 'Customer assignment তথ্য সঠিক নয়।');
+  }
+  const tenantRef = db.doc(`tenants/${tenantId}`);
+  const [tenantSnap, ownerSnap] = await Promise.all([
+    tenantRef.get(),
+    tenantRef.collection('members').doc(request.auth.uid).get()
+  ]);
+  if (!tenantSnap.exists || tenantSnap.data().ownerId !== request.auth.uid ||
+      !ownerSnap.exists || ownerSnap.data().role !== 'owner') {
+    throw new HttpsError('permission-denied', 'শুধু workspace Owner স্টাফ পরিবর্তন করতে পারবেন।');
+  }
+  if (assignedStaffId) {
+    const target = await tenantRef.collection('members').doc(assignedStaffId).get();
+    if (!target.exists || target.data().role !== 'staff') {
+      throw new HttpsError('failed-precondition', 'নির্বাচিত Staff এই workspace-এর সক্রিয় সদস্য নয়।');
+    }
+  }
+  const customerRef = tenantRef.collection('customers').doc(customerId);
+  const customerSnap = await customerRef.get();
+  if (!customerSnap.exists) throw new HttpsError('not-found', 'গ্রাহক পাওয়া যায়নি।');
+  const oldStaffId = customerSnap.data().assignedStaffId || '';
+  if (oldStaffId === assignedStaffId) return { reassignedInvoices: 0, unchanged: true };
+  const invoiceSnap = await tenantRef.collection('invoices').where('customerId', '==', customerId).get();
+  const openInvoices = invoiceSnap.docs.filter(item => item.data().status !== 'paid');
+  let updated = 0;
+  const chunks = [];
+  for (let i = 0; i < openInvoices.length; i += 399) chunks.push(openInvoices.slice(i, i + 399));
+  if (!chunks.length) chunks.push([]);
+  for (let index = 0; index < chunks.length; index++) {
+    const batch = db.batch();
+    if (index === 0) batch.update(customerRef, {
+      assignedStaffId,
+      assignedStaffName: assignedStaffId ? assignedStaffName : '',
+      updatedAt: FieldValue.serverTimestamp()
+    });
+    for (const invoice of chunks[index]) {
+      batch.update(invoice.ref, {
+        assignedStaffId,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      updated++;
+    }
+    await batch.commit();
+  }
+  await tenantRef.collection('auditLogs').add({
+    actorId: request.auth.uid,
+    actorEmail: request.auth.token.email || '',
+    action: 'customer.reassign',
+    targetType: 'customer',
+    targetId: customerId,
+    summary: `Assigned Staff changed; ${updated} open invoices updated`,
+    createdAt: FieldValue.serverTimestamp()
+  });
+  return { reassignedInvoices: updated, previousStaffId: oldStaffId, assignedStaffId };
+});
+
 function encodeValue(value) {
   if (value instanceof Timestamp) return { seconds: value.seconds, nanoseconds: value.nanoseconds };
   if (Array.isArray(value)) return value.map(encodeValue);
