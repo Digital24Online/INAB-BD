@@ -46,7 +46,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Paginated bulk invoice generation with progress updates in small concurrent groups
 - Invoice payment allocation, partial payments and outstanding balances
 - Printable invoices and payment receipts (browser Print / Save as PDF)
-- Expense recording, dashboard totals, monthly reports and CSV export
+- Expense recording, server-aggregated dashboard totals, 12-month reports and CSV export
 - Owner-only full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
 - First-launch Firebase configuration form (stores only public web config in that browser)
@@ -55,7 +55,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 ## Firestore data model
 - `tenants/{tenantId}`: ISP workspace metadata
 - `tenants/{tenantId}/members/{uid}`: membership and role
-- `tenants/{tenantId}/private/invite`: owner-only staff join code
+- `tenants/{tenantId}/private/invites/{inviteId}`: owner-managed, single-use staff invitation tokens
 - Tenant subcollections: `customers`, `plans`, `invoices`, `payments`, `expenses`, `settings`, `auditLogs`
 - `users/{uid}/workspaces/{tenantId}`: the user's workspace list
 
