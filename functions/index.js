@@ -267,6 +267,12 @@ exports.dailyWorkspaceBackup = onSchedule({
         }
         collections[collectionRef.id] = records;
       }
+      const restorableCount = [...allowedCollections].reduce(
+        (total, name) => total + (collections[name]?.length || 0), 0
+      );
+      if (restorableCount > MAX_DOCUMENTS) {
+        throw new Error(`Workspace backup exceeds the ${MAX_DOCUMENTS}-record restore limit.`);
+      }
       const backup = {
         format: 'inab-bd-workspace-backup',
         version: 1,
@@ -274,8 +280,12 @@ exports.dailyWorkspaceBackup = onSchedule({
         exportedAt: now.toISOString(),
         collections
       };
+      const serializedBackup = JSON.stringify(backup);
+      if (Buffer.byteLength(serializedBackup, 'utf8') > MAX_CLOUD_BACKUP_BYTES) {
+        throw new Error('Workspace backup exceeds the 100 MB Cloud Restore limit.');
+      }
       const destination = bucket.file(`inab-bd-backups/${tenantDoc.id}/${date}.json`);
-      await destination.save(JSON.stringify(backup), {
+      await destination.save(serializedBackup, {
         resumable: false,
         metadata: { contentType: 'application/json', metadata: { tenantId: tenantDoc.id, backupDate: date } }
       });
