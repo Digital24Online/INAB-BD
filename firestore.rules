@@ -51,6 +51,7 @@ service cloud.firestore {
     }
     function validAuditLog() {
       return request.resource.data.actorId == request.auth.uid &&
+        request.resource.data.actorEmail == request.auth.token.email &&
         request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create'] &&
         request.resource.data.targetType is string &&
         request.resource.data.targetId is string &&
