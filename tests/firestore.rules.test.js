@@ -114,12 +114,12 @@ test('staff cannot create or change internet packages', async () => {
 test('staff invitation is claimed once with membership in one atomic batch', async () => {
   await seedWorkspace();
   const owner = env.authenticatedContext('owner1', { email: 'owner@example.com' }).firestore();
-  await assertSucceeds(setDoc(doc(owner, 'tenants/t1/private/invites/ONE-TIME'), {
+  await assertSucceeds(setDoc(doc(owner, 'tenants/t1/private/invite/invites/ONE-TIME'), {
     status: 'active', createdBy: 'owner1', createdAt: serverTimestamp()
   }));
   const staff = env.authenticatedContext('staff2', { email: 'staff2@example.com' }).firestore();
   const batch = writeBatch(staff);
-  batch.update(doc(staff, 'tenants/t1/private/invites/ONE-TIME'), {
+  batch.update(doc(staff, 'tenants/t1/private/invite/invites/ONE-TIME'), {
     status: 'used', claimedBy: 'staff2', claimedAt: serverTimestamp()
   });
   batch.set(doc(staff, 'tenants/t1/members/staff2'), {
@@ -135,7 +135,7 @@ test('staff invitation is claimed once with membership in one atomic batch', asy
     createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
-  await assertFails(updateDoc(doc(staff, 'tenants/t1/private/invites/ONE-TIME'), {
+  await assertFails(updateDoc(doc(staff, 'tenants/t1/private/invite/invites/ONE-TIME'), {
     status: 'used', claimedBy: 'staff2', claimedAt: serverTimestamp()
   }));
 });
