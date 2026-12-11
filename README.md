@@ -54,7 +54,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - `tenants/{tenantId}`: ISP workspace metadata
 - `tenants/{tenantId}/members/{uid}`: membership and role
 - `tenants/{tenantId}/private/invite`: owner-only staff join code
-- Tenant subcollections: `customers`, `plans`, `invoices`, `payments`, `expenses`, `settings`
+- Tenant subcollections: `customers`, `plans`, `invoices`, `payments`, `expenses`, `settings`, `auditLogs`
 - `users/{uid}/workspaces/{tenantId}`: the user's workspace list
 
 Firestore rules enforce membership at the tenant boundary. The service worker caches the application shell only; live authentication and billing data require an internet connection.
