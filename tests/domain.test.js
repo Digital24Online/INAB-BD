@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   currentPeriod, isValidPeriod, positiveAmount, remainingBalance,
-  invoiceStatus, makeInvoiceId, reportTotals
+  invoiceStatus, makeInvoiceId, reportTotals, validateWorkspaceBackup
 } from '../domain.js';
 
 test('billing period uses the local calendar month and pads month', () => {
@@ -43,4 +43,27 @@ test('report totals aggregate billed, collected and expenses separately', () => 
     { bill: 100, paid: 50, expense: 10 },
     { bill: 200, paid: 200, expense: 20 }
   ]), { billed: 300, collected: 250, expenses: 30 });
+});
+test('workspace backup validator accepts complete version 1 export', () => {
+  const collections = Object.fromEntries(
+    ['customers', 'plans', 'invoices', 'payments', 'expenses', 'members'].map(name => [name, []])
+  );
+  const result = validateWorkspaceBackup({
+    format: 'inab-bd-workspace-backup', version: 1,
+    workspace: { id: 'tenant-1' }, collections
+  });
+  assert.deepEqual(result.customers, []);
+  assert.deepEqual(result.auditLogs, []);
+});
+
+test('workspace backup validator rejects unsupported format and duplicate IDs', () => {
+  assert.throws(() => validateWorkspaceBackup({ format: 'other', version: 1 }), TypeError);
+  const collections = Object.fromEntries(
+    ['customers', 'plans', 'invoices', 'payments', 'expenses', 'members'].map(name => [name, []])
+  );
+  collections.customers = [{ id: 'c1' }, { id: 'c1' }];
+  assert.throws(() => validateWorkspaceBackup({
+    format: 'inab-bd-workspace-backup', version: 1,
+    workspace: { id: 'tenant-1' }, collections
+  }), TypeError);
 });
