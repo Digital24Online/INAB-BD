@@ -51,7 +51,10 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Persistent Firestore browser cache and offline shell caching after the first successful online load
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, server-aggregated dashboard totals, 12-month reports and CSV export
-- Owner-only full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
+- Owner-only paginated full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
+- Owner-only server-side backup restore with workspace-ID validation, file-size/document-count limits, merge-only writes and restore audit entry; existing records are not deleted
+- Daily scheduled Cloud Storage backups for tenant subcollections (excluding private invitation codes), with 30-day retention cleanup; staff membership documents are intentionally excluded from manual restore to prevent accidental access reactivation
+- Published starter Privacy Policy and Terms pages
 - Staff report separating Assigned Customers from Collected By payment totals
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
 - First-launch Firebase configuration form (stores only public web config in that browser)
@@ -71,7 +74,7 @@ Firestore rules enforce membership at the tenant boundary. Vite bundles the Fire
 - Create/confirm Firestore in the Firebase Console and deploy the included rules.
 - Deploy Hosting and verify the live domain and Authentication authorized domains.
 - Set the Firebase Authentication password policy to enforce the registration screen's 10-character mixed-case/numeric rule, and configure/enforce Firebase App Check after monitoring.
-- Prepare privacy policy and terms, monitoring, scheduled automated backups/restore drills, support and operational processes. An owner-only manual JSON export is included.
+- Review and legally approve the starter `privacy.html` and `terms.html`, publish a support contact, configure monitoring/alerts, and run documented backup/restore drills. Daily scheduled backups and server-side restore code are included but require successful production deployment and Storage bucket setup.
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
 - The repository includes a native Flutter Android WebView shell plus the responsive PWA for iPhone, Windows and macOS browsers. The Android shell loads `https://inab-bd.web.app`; Firebase Hosting must be deployed before first launch. The shell is not a fully native Flutter rewrite of the billing workflows.
 
@@ -82,3 +85,13 @@ Security controls are defense-in-depth, not a guarantee that an internet-facing 
 - Firestore Rules: `npm run test:rules` (Firebase Emulator).
 - Android: `cd mobile && flutter pub get && flutter analyze && flutter test`; the integrated GitHub Actions workflow also builds a release APK and verifies its signature, certificate fingerprint, package ID and version code.
 - For a stable production signing key, add GitHub Actions secrets `INAB_KEYSTORE_BASE64`, `INAB_KEYSTORE_PASSWORD`, `INAB_KEY_ALIAS` and optionally `INAB_KEY_PASSWORD`. Without them, CI generates an ephemeral test key; that APK is test-only and cannot be used for update-safe production distribution.
+
+
+## Backup and restore deployment notes
+
+- Create/enable the Firebase Storage default bucket before using Restore. Enter its bucket name in the Owner Backup screen; the value is stored in that browser's Firebase config.
+- `dailyWorkspaceBackup` runs daily at 02:00 Asia/Dhaka and retains the latest 30 days of backup objects under `inab-bd-backups/`.
+- `restoreWorkspaceBackup` accepts only an authenticated workspace Owner and a JSON object uploaded under that user's workspace-specific restore path. It merges allow-listed business collections in chunks; it never deletes records and does not restore member documents or invitation tokens.
+- Restore is limited to 10 MB and 20,000 records per request. A failed multi-batch restore may have committed earlier chunks; re-running the same backup is safe/idempotent for the same document IDs.
+- Cloud Functions, Cloud Scheduler and Storage require the relevant Google Cloud services and billing to be enabled. Do not treat scheduled backups as active until a successful object is visible in Cloud Storage and a restore drill has succeeded.
+- The included Privacy Policy and Terms are starter drafts, not legal advice. Replace them with reviewed business/legal documents before collecting real customer information.
