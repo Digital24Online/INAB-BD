@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'app_config.dart';
@@ -85,23 +86,19 @@ class _InabBdHomePageState extends State<InabBdHomePage> {
     await _controller.reload();
   }
 
-  Future<bool> _handleBack() async {
-    if (await _controller.canGoBack()) {
-      await _controller.goBack();
-      return false;
-    }
-    return true;
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (!didPop && !await _handleBack() && mounted) return;
-        if (!didPop && mounted && !await _controller.canGoBack()) {
-          // The platform back gesture remains on the home page.
-        }
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _controller.canGoBack().then((canGoBack) {
+          if (canGoBack) {
+            _controller.goBack();
+          } else {
+            SystemNavigator.pop();
+          }
+        });
       },
       child: Scaffold(
         appBar: AppBar(
