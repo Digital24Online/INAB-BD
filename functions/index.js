@@ -1,0 +1,164 @@
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, Timestamp, FieldValue } = require('firebase-admin/firestore');
+const { getStorage } = require('firebase-admin/storage');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const logger = require('firebase-functions/logger');
+
+initializeApp();
+const db = getFirestore();
+const allowedCollections = new Set(['customers', 'plans', 'invoices', 'payments', 'expenses', 'auditLogs', 'settings']);
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_DOCUMENTS = 20000;
+
+function decodeValue(value) {
+  if (Array.isArray(value)) return value.map(decodeValue);
+  if (!value || typeof value !== 'object') return value;
+  const seconds = Number.isInteger(value.seconds) ? value.seconds : value._seconds;
+  const nanos = Number.isInteger(value.nanoseconds) ? value.nanoseconds : value._nanoseconds;
+  if (Number.isInteger(seconds) && Number.isInteger(nanos) &&
+      Object.keys(value).every(key => ['seconds', 'nanoseconds', '_seconds', '_nanoseconds'].includes(key))) {
+    return new Timestamp(seconds, nanos);
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, decodeValue(child)]));
+}
+
+function validateBackup(payload, tenantId) {
+  if (!payload || payload.format !== 'inab-bd-workspace-backup' || payload.version !== 1 ||
+      payload.workspace?.id !== tenantId || !payload.collections || typeof payload.collections !== 'object') {
+    throw new HttpsError('invalid-argument', 'Backup format বা workspace ID সঠিক নয়।');
+  }
+  let count = 0;
+  const prepared = [];
+  for (const name of allowedCollections) {
+    const records = payload.collections[name] ?? [];
+    if (!Array.isArray(records)) throw new HttpsError('invalid-argument', 'Backup collection সঠিক নয়: ' + name);
+    const seen = new Set();
+    for (const record of records) {
+      if (!record || typeof record.id !== 'string' || !record.id || record.id.includes('/') ||
+          !record.data || typeof record.data !== 'object' || Array.isArray(record.data)) {
+        throw new HttpsError('invalid-argument', 'Backup-এ অবৈধ record আছে: ' + name);
+      }
+      if (seen.has(record.id)) throw new HttpsError('invalid-argument', 'একই collection-এ duplicate document ID আছে।');
+      seen.add(record.id);
+      prepared.push({ name, id: record.id, data: decodeValue(record.data) });
+      count++;
+      if (count > MAX_DOCUMENTS) throw new HttpsError('resource-exhausted', 'একবারে সর্বোচ্চ ২০,০০০টি record restore করা যাবে।');
+    }
+  }
+  return prepared;
+}
+
+exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '1GiB' }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
+  const { tenantId, storagePath } = request.data || {};
+  if (typeof tenantId !== 'string' || !tenantId || typeof storagePath !== 'string' ||
+      !storagePath.startsWith(`restore-requests/${request.auth.uid}/${tenantId}/`) ||
+      !storagePath.endsWith('.json') || storagePath.includes('..')) {
+    throw new HttpsError('invalid-argument', 'Restore request সঠিক নয়।');
+  }
+  const tenantRef = db.doc(`tenants/${tenantId}`);
+  const [tenantSnap, memberSnap] = await Promise.all([
+    tenantRef.get(),
+    db.doc(`tenants/${tenantId}/members/${request.auth.uid}`).get()
+  ]);
+  if (!tenantSnap.exists || tenantSnap.data().ownerId !== request.auth.uid ||
+      !memberSnap.exists || memberSnap.data().role !== 'owner') {
+    throw new HttpsError('permission-denied', 'শুধু workspace Owner restore করতে পারবেন।');
+  }
+  const bucket = getStorage().bucket();
+  const file = bucket.file(storagePath);
+  const [metadata] = await file.getMetadata().catch(() => [null]);
+  if (!metadata || Number(metadata.size) > MAX_FILE_BYTES ||
+      metadata.contentType !== 'application/json' ||
+      metadata.metadata?.uid !== request.auth.uid ||
+      metadata.metadata?.tenantId !== tenantId) {
+    throw new HttpsError('permission-denied', 'Restore ফাইলের অনুমতি বা আকার সঠিক নয়।');
+  }
+  const [bytes] = await file.download();
+  let payload;
+  try { payload = JSON.parse(bytes.toString('utf8')); }
+  catch { throw new HttpsError('invalid-argument', 'JSON backup পড়া যায়নি।'); }
+  const records = validateBackup(payload, tenantId);
+  let written = 0;
+  for (let offset = 0; offset < records.length; offset += 400) {
+    const batch = db.batch();
+    for (const item of records.slice(offset, offset + 400)) {
+      batch.set(tenantRef.collection(item.name).doc(item.id), item.data, { merge: true });
+    }
+    await batch.commit();
+    written += Math.min(400, records.length - offset);
+  }
+  const auditRef = tenantRef.collection('auditLogs').doc();
+  await auditRef.set({
+    actorId: request.auth.uid,
+    actorEmail: request.auth.token.email || '',
+    action: 'workspace.restore',
+    targetType: 'workspace',
+    targetId: tenantId,
+    summary: `Backup restore: ${written} business records`,
+    createdAt: FieldValue.serverTimestamp()
+  });
+  await file.delete({ ignoreNotFound: true });
+  return { restored: written, skippedCollections: ['members', 'private invitations'] };
+});
+
+function encodeValue(value) {
+  if (value instanceof Timestamp) return { seconds: value.seconds, nanoseconds: value.nanoseconds };
+  if (Array.isArray(value)) return value.map(encodeValue);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, encodeValue(child)]));
+  return value;
+}
+
+exports.dailyWorkspaceBackup = onSchedule({
+  schedule: 'every day 02:00',
+  timeZone: 'Asia/Dhaka',
+  region: 'asia-south1',
+  timeoutSeconds: 540,
+  memory: '1GiB'
+}, async () => {
+  const tenants = await db.collection('tenants').get();
+  const bucket = getStorage().bucket();
+  const now = new Date();
+  const date = now.toISOString().slice(0, 10);
+  for (const tenantDoc of tenants.docs) {
+    try {
+      const collections = {};
+      const subcollections = await tenantDoc.ref.listCollections();
+      for (const collectionRef of subcollections) {
+        if (collectionRef.id === 'private') continue;
+        const records = [];
+        let cursor = null;
+        while (true) {
+          let query = collectionRef.orderBy('__name__').limit(500);
+          if (cursor) query = query.startAfter(cursor);
+          const page = await query.get();
+          records.push(...page.docs.map(docSnap => ({ id: docSnap.id, data: encodeValue(docSnap.data()) })));
+          if (page.size < 500) break;
+          cursor = page.docs[page.docs.length - 1];
+        }
+        collections[collectionRef.id] = records;
+      }
+      const backup = {
+        format: 'inab-bd-workspace-backup',
+        version: 1,
+        workspace: { id: tenantDoc.id, name: tenantDoc.data().name || '' },
+        exportedAt: now.toISOString(),
+        collections
+      };
+      const destination = bucket.file(`inab-bd-backups/${tenantDoc.id}/${date}.json`);
+      await destination.save(JSON.stringify(backup), {
+        resumable: false,
+        contentType: 'application/json',
+        metadata: { metadata: { tenantId: tenantDoc.id, backupDate: date } }
+      });
+      logger.info('Workspace backup completed', { tenantId: tenantDoc.id, collections: Object.keys(collections).length });
+      const [oldFiles] = await bucket.getFiles({ prefix: `inab-bd-backups/${tenantDoc.id}/` });
+      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      await Promise.all(oldFiles.filter(item => item.name !== destination.name && Date.parse(item.metadata?.timeCreated || '') < cutoff)
+        .map(item => item.delete().catch(error => logger.warn('Backup retention cleanup failed', { file: item.name, error: String(error) }))));
+    } catch (error) {
+      logger.error('Workspace backup failed', { tenantId: tenantDoc.id, error: String(error) });
+    }
+  }
+});
