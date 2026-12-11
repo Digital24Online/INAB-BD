@@ -128,18 +128,21 @@ jobs:
       - name: Restore or generate release signing key
         working-directory: build_app
         env:
-          INAB_KEYSTORE_BASE64: \${{ secrets.INAB_KEYSTORE_BASE64 }}
-          INAB_KEYSTORE_PASSWORD: \${{ secrets.INAB_KEYSTORE_PASSWORD }}
-          INAB_KEY_ALIAS: \${{ secrets.INAB_KEY_ALIAS }}
-          INAB_KEY_PASSWORD: \${{ secrets.INAB_KEY_PASSWORD }}
+          INAB_KEYSTORE_BASE64: ${{ secrets.INAB_KEYSTORE_BASE64 }}
+          INAB_KEYSTORE_PASSWORD: ${{ secrets.INAB_KEYSTORE_PASSWORD }}
+          INAB_KEY_ALIAS: ${{ secrets.INAB_KEY_ALIAS }}
+          INAB_KEY_PASSWORD: ${{ secrets.INAB_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p android/keystore
-          if [ -n "\${INAB_KEYSTORE_BASE64:-}" ] && [ -n "\${INAB_KEYSTORE_PASSWORD:-}" ] && [ -n "\${INAB_KEY_ALIAS:-}" ]; then
+          if [ -n "${INAB_KEYSTORE_BASE64:-}" ] || [ -n "${INAB_KEYSTORE_PASSWORD:-}" ] || [ -n "${INAB_KEY_ALIAS:-}" ]; then
+            test -n "${INAB_KEYSTORE_BASE64:-}"
+            test -n "${INAB_KEYSTORE_PASSWORD:-}"
+            test -n "${INAB_KEY_ALIAS:-}"
             printf '%s' "$INAB_KEYSTORE_BASE64" | base64 --decode > android/keystore/inab-bd.jks
             KEY_ALIAS="$INAB_KEY_ALIAS"
             STORE_PASSWORD="$INAB_KEYSTORE_PASSWORD"
-            KEY_PASSWORD="\${INAB_KEY_PASSWORD:-$INAB_KEYSTORE_PASSWORD}"
+            KEY_PASSWORD="${INAB_KEY_PASSWORD:-$INAB_KEYSTORE_PASSWORD}"
             echo "SIGNING_MODE=production-key" >> "$GITHUB_ENV"
           else
             STORE_PASSWORD="$(openssl rand -hex 24)"
@@ -220,7 +223,7 @@ jobs:
       - name: Get dependencies and build release APK
         working-directory: build_app
         env:
-          BUILD_NUMBER: \${{ github.run_number }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           flutter pub get
@@ -229,7 +232,7 @@ jobs:
       - name: Verify APK signature and package
         working-directory: build_app
         env:
-          BUILD_NUMBER: \${{ github.run_number }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           APK="build/app/outputs/flutter-apk/app-release.apk"
@@ -251,7 +254,7 @@ jobs:
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
         with:
-          name: INAB-BD-Release-APK-\${{ env.SIGNING_MODE }}
+          name: INAB-BD-Release-APK-${{ env.SIGNING_MODE }}
           path: |
             build_app/build/app/outputs/flutter-apk/app-release.apk
             build_app/android/signing-key-report.txt
