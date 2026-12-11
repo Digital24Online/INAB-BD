@@ -41,6 +41,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Service worker caches only the public application shell, never arbitrary same-origin responses
 - Customer records, package selection, monthly fee and activate/suspend controls
 - Staff can read and manage only their assigned customers; owners retain full workspace access
+- Owner-only customer reassignment updates all open/partial invoices in retry-safe batches while preserving settled invoices and historical payment collector records
 - Staff cannot change customer billing identity/fees, manage packages, or access expenses, audit logs and backups
 - Internet package create/edit
 - Individual and bulk monthly invoice generation (offline-queueable batches)
