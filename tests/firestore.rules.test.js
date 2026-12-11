@@ -97,6 +97,12 @@ test('owners can assign customers only to staff in the same workspace', async ()
   }));
 });
 
+test('customer history cannot be hard-deleted by workspace owners', async () => {
+  await seedWorkspace();
+  const owner = env.authenticatedContext('owner1', { email: 'owner@example.com' }).firestore();
+  await assertFails(deleteDoc(doc(owner, 'tenants/t1/customers/c1')));
+});
+
 test('staff cannot create or change internet packages', async () => {
   await seedWorkspace();
   const db = env.authenticatedContext('staff1', { email: 'staff@example.com' }).firestore();
