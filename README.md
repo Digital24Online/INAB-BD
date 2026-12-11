@@ -42,6 +42,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Internet package create/edit
 - Individual and bulk monthly invoice generation
 - Deterministic customer-month invoice IDs to prevent duplicate billing
+- Paginated customer, invoice, payment and expense lists
 - Paginated bulk invoice generation with progress updates in small concurrent groups
 - Invoice payment allocation, partial payments and outstanding balances
 - Printable invoices and payment receipts (browser Print / Save as PDF)
