@@ -135,16 +135,23 @@ exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, 
   const customerSnap = await customerRef.get();
   if (!customerSnap.exists) throw new HttpsError('not-found', 'গ্রাহক পাওয়া যায়নি।');
   const oldStaffId = customerSnap.data().assignedStaffId || '';
-  if (oldStaffId === assignedStaffId) return { reassignedInvoices: 0, unchanged: true };
+  const oldStaffName = customerSnap.data().assignedStaffName || '';
+  const customerNeedsUpdate = oldStaffId !== assignedStaffId ||
+    oldStaffName !== (assignedStaffId ? assignedStaffName : '');
   const invoiceSnap = await tenantRef.collection('invoices').where('customerId', '==', customerId).get();
-  const openInvoices = invoiceSnap.docs.filter(item => item.data().status !== 'paid');
+  const openInvoices = invoiceSnap.docs.filter(item =>
+    item.data().status !== 'paid' && (item.data().assignedStaffId || '') !== assignedStaffId
+  );
+  if (!customerNeedsUpdate && openInvoices.length === 0) {
+    return { reassignedInvoices: 0, unchanged: true };
+  }
   let updated = 0;
   const chunks = [];
   for (let i = 0; i < openInvoices.length; i += 399) chunks.push(openInvoices.slice(i, i + 399));
   if (!chunks.length) chunks.push([]);
   for (let index = 0; index < chunks.length; index++) {
     const batch = db.batch();
-    if (index === 0) batch.update(customerRef, {
+    if (index === 0 && customerNeedsUpdate) batch.update(customerRef, {
       assignedStaffId,
       assignedStaffName: assignedStaffId ? assignedStaffName : '',
       updatedAt: FieldValue.serverTimestamp()
