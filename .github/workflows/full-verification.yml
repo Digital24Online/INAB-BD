@@ -125,18 +125,18 @@ jobs:
       - name: Restore or generate release signing key
         working-directory: build_app
         env:
-          INAB_KEYSTORE_BASE64: ${{ secrets.INAB_KEYSTORE_BASE64 }}
-          INAB_KEYSTORE_PASSWORD: ${{ secrets.INAB_KEYSTORE_PASSWORD }}
-          INAB_KEY_ALIAS: ${{ secrets.INAB_KEY_ALIAS }}
-          INAB_KEY_PASSWORD: ${{ secrets.INAB_KEY_PASSWORD }}
+          INAB_KEYSTORE_BASE64: \${{ secrets.INAB_KEYSTORE_BASE64 }}
+          INAB_KEYSTORE_PASSWORD: \${{ secrets.INAB_KEYSTORE_PASSWORD }}
+          INAB_KEY_ALIAS: \${{ secrets.INAB_KEY_ALIAS }}
+          INAB_KEY_PASSWORD: \${{ secrets.INAB_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p android/keystore
-          if [ -n "${INAB_KEYSTORE_BASE64:-}" ] && [ -n "${INAB_KEYSTORE_PASSWORD:-}" ] && [ -n "${INAB_KEY_ALIAS:-}" ]; then
+          if [ -n "\${INAB_KEYSTORE_BASE64:-}" ] && [ -n "\${INAB_KEYSTORE_PASSWORD:-}" ] && [ -n "\${INAB_KEY_ALIAS:-}" ]; then
             printf '%s' "$INAB_KEYSTORE_BASE64" | base64 --decode > android/keystore/inab-bd.jks
             KEY_ALIAS="$INAB_KEY_ALIAS"
             STORE_PASSWORD="$INAB_KEYSTORE_PASSWORD"
-            KEY_PASSWORD="${INAB_KEY_PASSWORD:-$INAB_KEYSTORE_PASSWORD}"
+            KEY_PASSWORD="\${INAB_KEY_PASSWORD:-$INAB_KEYSTORE_PASSWORD}"
             echo "SIGNING_MODE=production-key" >> "$GITHUB_ENV"
           else
             STORE_PASSWORD="$(openssl rand -hex 24)"
@@ -157,7 +157,6 @@ jobs:
           EOF
           echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Configure release signing
         working-directory: build_app
@@ -167,20 +166,23 @@ jobs:
           from pathlib import Path
           gradle = Path("android/app/build.gradle.kts")
           text = gradle.read_text()
-          imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
+          imports = """import java.util.Properties
+          import java.io.FileInputStream
+
+          """
           if "import java.util.Properties" not in text:
               text = imports + text
-          block = '''
+          block = """
           val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
 
-          '''
+          """
           if "val keystoreProperties = Properties()" not in text:
               text = text.replace("android {", block + "android {", 1)
-          signing = '''
+          signing = """
               signingConfigs {
                   create("release") {
                       keyAlias = keystoreProperties.getProperty("keyAlias")
@@ -190,12 +192,13 @@ jobs:
                   }
               }
 
-          '''
+          """
           if 'create("release")' not in text:
               text = text.replace("    buildTypes {", signing + "    buildTypes {", 1)
           text = text.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
           if 'signingConfig = signingConfigs.getByName("release")' not in text:
-              text = text.replace("        release {", '        release {\n            signingConfig = signingConfigs.getByName("release")', 1)
+              text = text.replace("        release {", """        release {
+                      signingConfig = signingConfigs.getByName("release")""", 1)
           if 'signingConfig = signingConfigs.getByName("release")' not in text:
               raise RuntimeError("Release signing config was not attached to release build.")
           gradle.write_text(text)
@@ -214,7 +217,7 @@ jobs:
       - name: Get dependencies and build release APK
         working-directory: build_app
         env:
-          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER: \${{ github.run_number }}
         run: |
           set -euo pipefail
           flutter pub get
@@ -223,7 +226,7 @@ jobs:
       - name: Verify APK signature and package
         working-directory: build_app
         env:
-          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER: \${{ github.run_number }}
         run: |
           set -euo pipefail
           APK="build/app/outputs/flutter-apk/app-release.apk"
@@ -245,7 +248,7 @@ jobs:
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
         with:
-          name: INAB-BD-Release-APK-${{ env.SIGNING_MODE }}
+          name: INAB-BD-Release-APK-\${{ env.SIGNING_MODE }}
           path: |
             build_app/build/app/outputs/flutter-apk/app-release.apk
             build_app/android/signing-key-report.txt
