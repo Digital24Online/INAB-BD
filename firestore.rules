@@ -51,7 +51,7 @@ service cloud.firestore {
         (isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid) &&
         validPeriod(request.resource.data.period) &&
         request.resource.data.amount is number &&
-        request.resource.data.amount > 0 &&
+        request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000 &&
         (request.resource.data.invoiceId == null || request.resource.data.invoiceId == '' ||
           (request.resource.data.invoiceId is string &&
            exists(invoicePath(tid, request.resource.data.invoiceId)) &&
@@ -92,13 +92,13 @@ service cloud.firestore {
           request.resource.data.address is string && request.resource.data.address.size() <= 300 &&
           validAssignedStaff(tid) &&
           request.resource.data.monthlyFee is number &&
-          request.resource.data.monthlyFee >= 0 &&
+          request.resource.data.monthlyFee >= 0 && request.resource.data.monthlyFee <= 1000000000 &&
           request.resource.data.status in ['active', 'inactive']) ||
         (c == 'plans' &&
           request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
           request.resource.data.speed is string && request.resource.data.speed.size() <= 40 &&
           request.resource.data.price is number &&
-          request.resource.data.price > 0) ||
+          request.resource.data.price > 0 && request.resource.data.price <= 1000000000) ||
         (c == 'invoices' &&
           request.resource.data.customerId is string &&
           exists(customerPath(tid, request.resource.data.customerId)) &&
@@ -107,7 +107,7 @@ service cloud.firestore {
           request.resource.data.customerName is string &&
           validPeriod(request.resource.data.period) &&
           request.resource.data.amount is number &&
-          request.resource.data.amount > 0 &&
+          request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000 &&
           request.resource.data.paid is number &&
           request.resource.data.paid >= 0 &&
           request.resource.data.paid <= request.resource.data.amount &&
@@ -120,7 +120,7 @@ service cloud.firestore {
           request.resource.data.note is string && request.resource.data.note.size() <= 500 &&
           validPeriod(request.resource.data.period) &&
           request.resource.data.amount is number &&
-          request.resource.data.amount > 0);
+          request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000);
     }
     match /users/{uid} {
       allow read, create, update: if signedIn() && request.auth.uid == uid;
@@ -203,7 +203,7 @@ service cloud.firestore {
                 (collection != 'expenses' || isOwner(tid)) &&
                 (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))));
         allow delete: if isOwner(tid) &&
-          (collection in ['customers', 'plans', 'expenses'] ||
+          (collection == 'plans' ||
            (collection == 'invoices' && resource.data.paid == 0));
       }
     }
