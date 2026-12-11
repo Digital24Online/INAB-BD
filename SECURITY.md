@@ -18,7 +18,7 @@ INAB BD uses Firebase Authentication and tenant-scoped Cloud Firestore documents
 
 ## Client configuration
 
-New accounts require a password of at least 10 characters containing uppercase, lowercase and numeric characters. Firebase Authentication remains the server-side password verifier.
+The registration screen checks for a password of at least 10 characters containing uppercase, lowercase and numeric characters. This is a client-side check and can be bypassed; configure the matching Firebase Authentication password policy in the Console for server-side enforcement.
 
 The Firebase Web App configuration is public client configuration. It is not a secret and does not grant database access by itself. Never place Firebase Admin SDK service-account JSON, private keys, privileged API tokens or passwords in browser code, Git history, or the first-launch configuration form.
 
@@ -42,6 +42,6 @@ Before real customer data is entered:
 - No client-side application can promise that it is impossible to attack. Security depends on correct Firebase configuration, deployed rules, account protection, monitoring and operational response.
 - The latest rules and Hosting headers in this repository are not live until deployed to the intended Firebase project.
 - App Check, scheduled backups, restore drills, monitoring and production policy documents still require project-owner setup.
-- Audit history is append-only under the deployed rules, but it is not a tamper-proof external ledger. Privileged Firebase project administrators can change project configuration and deployed rules.
+- Audit history is append-only under the deployed rules, but events originate in the client and are not a tamper-proof or server-verified compliance ledger. A compromised or malicious member client could submit misleading event entries. Privileged Firebase project administrators can also change project configuration and deployed rules.
 - Staff accounts currently share the staff permission set. Fine-grained per-feature permissions are not yet implemented.
 - The PWA requires an internet connection for live authentication and billing data. Offline shell availability is not offline database synchronization.
