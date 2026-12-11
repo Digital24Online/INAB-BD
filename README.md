@@ -56,7 +56,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Owner-only paginated full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
 - Owner-only server-side manual and scheduled Cloud Backup restore with workspace-ID validation, file-size/document-count limits, merge-only writes and restore audit entry; existing records are not deleted
 - Owner UI to list available scheduled Cloud Backups and restore a selected date
-- Daily scheduled Cloud Storage backups for tenant subcollections (excluding private invitation codes), with 30-day retention cleanup; staff membership documents are intentionally excluded from manual restore to prevent accidental access reactivation
+- Daily scheduled Cloud Storage backups for tenant subcollections (excluding private invitation codes), with 30-day retention cleanup; staff membership documents are intentionally excluded from restore to prevent accidental access reactivation
 - Published starter Privacy Policy and Terms pages
 - Staff report separating Assigned Customers from Collected By payment totals
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
@@ -73,7 +73,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 Firestore rules enforce membership at the tenant boundary. Vite bundles the Firebase SDK into same-origin assets. The service worker caches the app shell and loaded static bundles; Firestore persistent local cache supports previously loaded data and queued batch writes while offline. First launch, uncached records, authentication refresh, server aggregates and some queries still require internet. Offline mode is best-effort and not a replacement for tested local-first SQLite.
 
 ## Remaining production requirements
-- Enter the actual Firebase Web App configuration in the first-launch setup screen (or supply `firebase-config.js` locally).
+- Enter the actual Firebase Web App configuration in the first-launch setup screen.
 - Create/confirm Firestore in the Firebase Console and deploy the included rules.
 - Deploy Hosting and verify the live domain and Authentication authorized domains.
 - Set the Firebase Authentication password policy to enforce the registration screen's 10-character mixed-case/numeric rule, and configure/enforce Firebase App Check after monitoring.
