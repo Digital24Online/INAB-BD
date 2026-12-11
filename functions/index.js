@@ -196,7 +196,7 @@ exports.listWorkspaceBackups = onCall({ region: 'asia-south1', enforceAppCheck: 
     maxResults: 50
   });
   const backups = files.map(file => {
-    const match = file.name.match(/^inab-bd-backups\\/[^/]+\\/(\\d{4}-\\d{2}-\\d{2})\\.json$/);
+    const match = file.name.match(/^inab-bd-backups\/[^/]+\/(\d{4}-\d{2}-\d{2})\.json$/);
     return match ? { date: match[1], name: file.name } : null;
   }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date));
   return { backups };
@@ -211,7 +211,7 @@ exports.restoreScheduledWorkspaceBackup = onCall({
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId, date } = request.data || {};
   if (typeof tenantId !== 'string' || !tenantId ||
-      typeof date !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+      typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new HttpsError('invalid-argument', 'Cloud Backup নির্বাচন সঠিক নয়।');
   }
   const tenantRef = await requireWorkspaceOwner(request.auth.uid, tenantId);
