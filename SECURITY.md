@@ -7,10 +7,12 @@ INAB BD uses Firebase Authentication and tenant-scoped Cloud Firestore documents
 - Each ISP workspace is isolated under `tenants/{tenantId}`.
 - Membership is required before a user can read tenant business records.
 - Owner-only access applies to member listings, private invite data, audit history and package administration.
+- Staff invitations are high-entropy, single-use tokens. Claiming a token, creating membership and recording the join event occur in one atomic batch; a used token cannot be replayed.
 - A user can read their own membership document; ordinary members cannot enumerate or read other members' records.
 - Payment records are append-only. Settled invoices cannot be deleted.
 - Invoice payment allocation must be committed together with the corresponding payment record. Direct payment edits are denied.
 - Audit entries are append-only and readable only by the workspace owner.
+- Owners can revoke unused invitations and remove a staff member's membership and workspace link.
 - The service worker caches only public application-shell assets. It does not cache arbitrary same-origin requests or customer data.
 
 ## Client configuration
