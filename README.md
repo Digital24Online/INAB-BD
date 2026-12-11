@@ -21,8 +21,9 @@
 4. Enable **Authentication → Sign-in method → Email/Password**.
 5. Create a Cloud Firestore database.
 6. Install Firebase CLI, sign in, and clone this repository.
-7. Deploy Firestore rules: `firebase deploy --only firestore:rules,firestore:indexes`.
-8. Deploy the PWA: `firebase deploy --only hosting`.
+7. Install Node dependencies and build the Hosting assets: `npm install && npm run build`.
+8. Deploy Firestore rules: `firebase deploy --only firestore:rules,firestore:indexes`.
+9. Deploy the PWA: `firebase deploy --only hosting`.
 
 The `.firebaserc` file selects project ID `inab-bd` by default. Confirm that this is the intended Firebase project before deploying.
 
@@ -39,6 +40,8 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Hosting security headers (CSP, HSTS, frame denial, MIME and referrer protections)
 - Service worker caches only the public application shell, never arbitrary same-origin responses
 - Customer records, package selection, monthly fee and activate/suspend controls
+- Staff can read and manage only their assigned customers; owners retain full workspace access
+- Staff cannot change customer billing identity/fees, manage packages, or access expenses, audit logs and backups
 - Internet package create/edit
 - Individual and bulk monthly invoice generation (offline-queueable batches)
 - Deterministic customer-month invoice IDs to prevent duplicate billing
