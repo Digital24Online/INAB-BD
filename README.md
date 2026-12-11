@@ -9,7 +9,7 @@
 - Bangla-first interface with BDT currency formatting
 
 ## Repository
-This working implementation is in `Digital24Online/INAB-BD-`. The similarly named `INAB-BD` repository is currently empty; it was not modified.
+The working implementation and this documentation are maintained in `Digital24Online/INAB-BD`.
 
 ## Firebase setup
 1. In Firebase Console, open project **inab-bd**.
@@ -23,6 +23,12 @@ This working implementation is in `Digital24Online/INAB-BD-`. The similarly name
 Do not put service-account JSON, private keys, or admin credentials in browser code.
 
 ## Included workflows
+- Multiple ISP workspaces per user with workspace selection after sign-in
+- Atomic workspace creation and retry-safe staff enrollment
+- Activate / suspend customer connections
+- Invoice duplicate protection using deterministic customer-month invoice IDs
+- Bulk billing progress updates in small concurrent groups
+- Print invoices and payment receipts, with browser Save as PDF
 - Email/password sign-up, sign-in, sign-out and password reset email
 - PWA install manifest, app icon and cached application shell
 - Create an ISP workspace or join one using its workspace ID and join code
@@ -47,4 +53,4 @@ All application records are scoped to the selected tenant. Firestore rules enfor
 - A real production deployment still requires the Firebase Web App config, Firebase Hosting domain, privacy/terms pages, monitoring, backups, and operational support setup.
 
 ## Current implementation boundary
-The source code and Firestore rules are committed on the `feature/full-isp-management` branch for review. Firebase project Web App configuration is intentionally not committed; the runtime cannot authenticate or access Firestore until `firebase-config.js` is supplied for the existing `inab-bd` Firebase project. This is a PWA/web application, not yet separate native Android/iOS/Windows/macOS binaries.
+The source code and Firestore rules are committed on the `feature/full-isp-management` branch for review. Firebase project Web App configuration is intentionally not committed; the runtime cannot authenticate or access Firestore until `firebase-config.js` is supplied for the existing `inab-bd` Firebase project. This is a PWA/web application, not yet separate native Android/iOS/Windows/macOS binaries. The service worker caches the application shell; live account and billing data still require an internet connection.
