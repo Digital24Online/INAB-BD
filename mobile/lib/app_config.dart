@@ -7,6 +7,5 @@ bool isAllowedInabNavigation(Uri uri) {
   if (uri.scheme != 'https') return false;
   final host = uri.host.toLowerCase();
   return host == 'inab-bd.web.app' ||
-      host == 'inab-bd.firebaseapp.com' ||
-      host.endsWith('.firebaseapp.com');
+      host == 'inab-bd.firebaseapp.com';
 }
