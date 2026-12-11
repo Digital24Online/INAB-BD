@@ -3,10 +3,10 @@
 
 - One subscription plan: **৳750/month**
 - Unlimited customer records
-- Bangla-first responsive Progressive Web App (PWA)
+- Bangla-first responsive Progressive Web App (PWA) plus native Flutter Android shell
 - Installable from supported Android, iPhone, Windows and macOS browsers
 - Firebase Authentication (Email/Password) and Cloud Firestore
-- Tenant-scoped ISP workspaces, owner/staff permissions and BDT currency formatting
+- Tenant-scoped ISP workspaces, owner/staff permissions, assigned-staff and collected-by separation, and BDT currency formatting
 - Owner-only, append-only activity/security history for customer, package, invoice, payment and expense changes
 
 ## Repository and branch
@@ -40,14 +40,16 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Service worker caches only the public application shell, never arbitrary same-origin responses
 - Customer records, package selection, monthly fee and activate/suspend controls
 - Internet package create/edit
-- Individual and bulk monthly invoice generation
+- Individual and bulk monthly invoice generation (offline-queueable batches)
 - Deterministic customer-month invoice IDs to prevent duplicate billing
 - Paginated customer, invoice, payment and expense lists
 - Paginated bulk invoice generation with progress updates in small concurrent groups
-- Invoice payment allocation, partial payments and outstanding balances
+- Invoice payment allocation, partial payments, offline-queueable payment batches and outstanding balances
+- Persistent Firestore browser cache and offline shell caching after the first successful online load
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, server-aggregated dashboard totals, 12-month reports and CSV export
 - Owner-only full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
+- Staff report separating Assigned Customers from Collected By payment totals
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
 - First-launch Firebase configuration form (stores only public web config in that browser)
 - Firebase Hosting deployment configuration and strict security headers
@@ -59,7 +61,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Tenant subcollections: `customers`, `plans`, `invoices`, `payments`, `expenses`, `settings`, `auditLogs`
 - `users/{uid}/workspaces/{tenantId}`: the user's workspace list
 
-Firestore rules enforce membership at the tenant boundary. The service worker caches local application-shell files only. Firebase SDK loading, authentication and live billing data require an internet connection; full offline operation is not implemented.
+Firestore rules enforce membership at the tenant boundary. Vite bundles the Firebase SDK into same-origin assets. The service worker caches the app shell and loaded static bundles; Firestore persistent local cache supports previously loaded data and queued batch writes while offline. First launch, uncached records, authentication refresh, server aggregates and some queries still require internet. Offline mode is best-effort and not a replacement for tested local-first SQLite.
 
 ## Remaining production requirements
 - Enter the actual Firebase Web App configuration in the first-launch setup screen (or supply `firebase-config.js` locally).
@@ -68,8 +70,12 @@ Firestore rules enforce membership at the tenant boundary. The service worker ca
 - Set the Firebase Authentication password policy to enforce the registration screen's 10-character mixed-case/numeric rule, and configure/enforce Firebase App Check after monitoring.
 - Prepare privacy policy and terms, monitoring, scheduled automated backups/restore drills, support and operational processes. An owner-only manual JSON export is included.
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
-- This repository is a PWA/web application, not separate native Android, iOS, Windows or macOS binaries.
+- The repository includes a native Flutter Android WebView shell plus the responsive PWA for iPhone, Windows and macOS browsers. The Android shell loads `https://inab-bd.web.app`; Firebase Hosting must be deployed before first launch. The shell is not a fully native Flutter rewrite of the billing workflows.
 
 Security controls are defense-in-depth, not a guarantee that an internet-facing application can never be attacked. Review `SECURITY.md` and complete the production controls before handling real customer data.
 
-The seven explicitly deferred checks (Analyze, Tests, Signing Key, CI, Android Release Build, APK Signature and APK Package verification) have not been run.
+## Verification
+- Web: `npm install`, `npm run check`, `npm test`, `npm run build`.
+- Firestore Rules: `npm run test:rules` (Firebase Emulator).
+- Android: `cd mobile && flutter pub get && flutter analyze && flutter test`; the integrated GitHub Actions workflow also builds a release APK and verifies its signature, certificate fingerprint, package ID and version code.
+- For a stable production signing key, add GitHub Actions secrets `INAB_KEYSTORE_BASE64`, `INAB_KEYSTORE_PASSWORD`, `INAB_KEY_ALIAS` and optionally `INAB_KEY_PASSWORD`. Without them, CI generates an ephemeral test key; that APK is test-only and cannot be used for update-safe production distribution.
