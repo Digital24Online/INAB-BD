@@ -197,7 +197,7 @@ service cloud.firestore {
               validInvoicePaymentUpdate(tid, docId)
             : collection == 'customers'
               ? validRecord(collection, tid) &&
-                (isOwner(tid) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+                (isOwner(tid) || (resource.data.assignedStaffId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])))
               : collection != 'payments' &&
                 (collection != 'plans' || isOwner(tid)) &&
                 (collection != 'expenses' || isOwner(tid)) &&
