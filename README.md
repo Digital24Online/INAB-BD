@@ -77,7 +77,7 @@ Firestore rules enforce membership at the tenant boundary. Vite bundles the Fire
 - Create/confirm Firestore in the Firebase Console and deploy the included rules.
 - Deploy Hosting and verify the live domain and Authentication authorized domains.
 - Set the Firebase Authentication password policy to enforce the registration screen's 10-character mixed-case/numeric rule, and configure/enforce Firebase App Check after monitoring.
-- Review and legally approve the starter `privacy.html` and `terms.html`, publish a support contact, configure monitoring/alerts, and run documented backup/restore drills. Daily scheduled backups and server-side restore code are included but require successful production deployment and Storage bucket setup.
+- Review and legally approve the starter `public/privacy.html` and `public/terms.html`, publish a support contact, configure monitoring/alerts, and run documented backup/restore drills. Daily scheduled backups and server-side restore code are included but require successful production deployment and Storage bucket setup.
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
 - The repository includes a native Flutter Android WebView shell plus the responsive PWA for iPhone, Windows and macOS browsers. The Android shell loads `https://inab-bd.web.app`; Firebase Hosting must be deployed before first launch. The shell is not a fully native Flutter rewrite of the billing workflows.
 
