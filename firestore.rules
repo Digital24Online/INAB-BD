@@ -4,6 +4,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
     function invitePath(tid) { return /databases/$(database)/documents/tenants/$(tid)/private/invite; }
+    function invoicePath(tid, iid) { return /databases/$(database)/documents/tenants/$(tid)/invoices/$(iid); }
     function memberPath(tid, uid) { return /databases/$(database)/documents/tenants/$(tid)/members/$(uid); }
     function isOwnerAfter(tid) {
       return signedIn() &&
@@ -21,7 +22,19 @@ service cloud.firestore {
     function validPeriod(value) {
       return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
     }
-    function validRecord(c) {
+    function validPayment(tid) {
+      return request.resource.data.customerId is string &&
+        validPeriod(request.resource.data.period) &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount > 0 &&
+        (request.resource.data.invoiceId == null ||
+          (request.resource.data.invoiceId is string &&
+           exists(invoicePath(tid, request.resource.data.invoiceId)) &&
+           get(invoicePath(tid, request.resource.data.invoiceId)).data.customerId == request.resource.data.customerId &&
+           getAfter(invoicePath(tid, request.resource.data.invoiceId)).data.paid ==
+             get(invoicePath(tid, request.resource.data.invoiceId)).data.paid + request.resource.data.amount));
+    }
+    function validRecord(c, tid) {
       return
         (c == 'customers' &&
           request.resource.data.name is string &&
@@ -43,11 +56,7 @@ service cloud.firestore {
           request.resource.data.paid >= 0 &&
           request.resource.data.paid <= request.resource.data.amount &&
           request.resource.data.status in ['unpaid', 'partial', 'paid']) ||
-        (c == 'payments' &&
-          request.resource.data.customerId is string &&
-          validPeriod(request.resource.data.period) &&
-          request.resource.data.amount is number &&
-          request.resource.data.amount > 0) ||
+        (c == 'payments' && validPayment(tid)) ||
         (c == 'expenses' &&
           request.resource.data.category is string &&
           validPeriod(request.resource.data.period) &&
@@ -83,7 +92,7 @@ service cloud.firestore {
       match /{collection}/{docId} {
         allow read: if isMember(tid) && collection != 'private';
         allow create: if isMember(tid) &&
-          (validRecord(collection) || (collection == 'settings' && isOwner(tid)));
+          (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid)));
         allow update: if isMember(tid) &&
           (validRecord(collection) || (collection == 'settings' && isOwner(tid))) &&
           (collection != 'invoices' || isOwner(tid) ||
