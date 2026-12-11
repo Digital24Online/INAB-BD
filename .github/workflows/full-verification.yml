@@ -4,11 +4,14 @@ on:
   push:
     branches:
       - main
-      - feature/full-isp-management
   pull_request:
     branches:
       - main
   workflow_dispatch:
+
+concurrency:
+  group: inab-full-verification-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
