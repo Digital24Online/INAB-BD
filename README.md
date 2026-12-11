@@ -92,7 +92,7 @@ Security controls are defense-in-depth, not a guarantee that an internet-facing 
 
 ## Backup and restore deployment notes
 
-- Create/enable the Firebase Storage default bucket before using Restore. Enter its bucket name in the Owner Backup screen; the value is stored in that browser's Firebase config.
+- Create/enable the Firebase Storage default bucket before using Restore. Enter the exact Firebase default bucket name in the Owner Backup screen; the value is stored in that browser's Firebase config.
 - `dailyWorkspaceBackup` runs daily at 02:00 Asia/Dhaka and retains the latest 30 days of backup objects under `inab-bd-backups/`.
 - `restoreWorkspaceBackup` accepts only an authenticated workspace Owner and a JSON object uploaded under that user's workspace-specific restore path. It merges allow-listed business collections in chunks; it never deletes records and does not restore member documents or invitation tokens.
 - Manual uploaded restore is limited to 10 MB; scheduled Cloud Backup restore is limited to 100 MB and both are limited to 20,000 records per request. A failed multi-batch restore may have committed earlier chunks; re-running the same backup is safe/idempotent for the same document IDs.
