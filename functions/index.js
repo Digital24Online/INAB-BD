@@ -93,7 +93,7 @@ async function applyBackupRecords(tenantRef, tenantId, records, uid, email) {
 exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '1GiB', enforceAppCheck: true }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId, storagePath } = request.data || {};
-  if (typeof tenantId !== 'string' || !tenantId || typeof storagePath !== 'string' ||
+  if (typeof tenantId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(tenantId) || typeof storagePath !== 'string' ||
       !storagePath.startsWith(`restore-requests/${request.auth.uid}/${tenantId}/`) ||
       !storagePath.endsWith('.json') || storagePath.includes('..')) {
     throw new HttpsError('invalid-argument', 'Restore request সঠিক নয়।');
@@ -121,7 +121,7 @@ exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds:
 exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '512MiB', enforceAppCheck: true }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId, customerId, assignedStaffId = '', assignedStaffName = '' } = request.data || {};
-  if (typeof tenantId !== 'string' || !tenantId || typeof customerId !== 'string' || !customerId ||
+  if (typeof tenantId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(tenantId) || typeof customerId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(customerId) ||
       typeof assignedStaffId !== 'string' || typeof assignedStaffName !== 'string' ||
       assignedStaffName.length > 120) {
     throw new HttpsError('invalid-argument', 'Customer assignment তথ্য সঠিক নয়।');
@@ -190,7 +190,7 @@ exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, 
 exports.listWorkspaceBackups = onCall({ region: 'asia-south1', enforceAppCheck: true }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId } = request.data || {};
-  if (typeof tenantId !== 'string' || !tenantId) throw new HttpsError('invalid-argument', 'Workspace ID সঠিক নয়।');
+  if (typeof tenantId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(tenantId)) throw new HttpsError('invalid-argument', 'Workspace ID সঠিক নয়।');
   await requireWorkspaceOwner(request.auth.uid, tenantId);
   const [files] = await getStorage().bucket().getFiles({
     prefix: `inab-bd-backups/${tenantId}/`,
@@ -211,7 +211,7 @@ exports.restoreScheduledWorkspaceBackup = onCall({
 }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId, date } = request.data || {};
-  if (typeof tenantId !== 'string' || !tenantId ||
+  if (typeof tenantId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(tenantId) ||
       typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new HttpsError('invalid-argument', 'Cloud Backup নির্বাচন সঠিক নয়।');
   }
