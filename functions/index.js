@@ -17,7 +17,7 @@ function decodeValue(value) {
   const seconds = Number.isInteger(value.seconds) ? value.seconds : value._seconds;
   const nanos = Number.isInteger(value.nanoseconds) ? value.nanoseconds : value._nanoseconds;
   if (Number.isInteger(seconds) && Number.isInteger(nanos) &&
-      Object.keys(value).every(key => ['seconds', 'nanoseconds', '_seconds', '_nanoseconds'].includes(key))) {
+      Object.keys(value).every(key => ['seconds', 'nanoseconds', '_seconds', '_nanoseconds', 'type'].includes(key))) {
     return new Timestamp(seconds, nanos);
   }
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, decodeValue(child)]));
@@ -125,7 +125,7 @@ exports.dailyWorkspaceBackup = onSchedule({
   const tenants = await db.collection('tenants').get();
   const bucket = getStorage().bucket();
   const now = new Date();
-  const date = now.toISOString().slice(0, 10);
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
   for (const tenantDoc of tenants.docs) {
     try {
       const collections = {};
