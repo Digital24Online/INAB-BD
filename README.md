@@ -17,13 +17,14 @@
 ## Firebase setup and deployment
 1. Open the existing Firebase project **inab-bd**.
 2. Register a Firebase Web App and copy its web configuration.
-3. On first launch, enter the Firebase Web App values in the in-app setup screen. The `firebase-config.example.js` file is a reference for the required public fields; the running app stores the entered config in that browser profile.
-4. Enable **Authentication → Sign-in method → Email/Password**.
-5. Create a Cloud Firestore database.
-6. Install Firebase CLI, sign in, and clone this repository.
-7. Install Node dependencies and build the Hosting assets: `npm install && npm run build`.
-8. Deploy Firestore rules: `firebase deploy --only firestore:rules,firestore:indexes`.
-9. Deploy the PWA: `firebase deploy --only hosting`.
+3. On first launch, enter the Firebase Web App values. Include the exact default Storage bucket name; the Owner Backup screen can also save the bucket and App Check site key later.
+4. Enable **Authentication → Sign-in method → Email/Password** and configure the server-side password policy.
+5. Create a Cloud Firestore database and the project's default Cloud Storage bucket.
+6. Register the Web App with Firebase App Check using reCAPTCHA v3. Enter the site key in the first-launch form or Owner → Backup settings. Restore and customer reassignment Cloud Functions require a valid App Check token.
+7. Install Firebase CLI, sign in, and clone this repository.
+8. Install Node dependencies and build the Hosting assets: `npm install && npm run build`.
+9. Deploy the full stack: `firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting`.
+10. The scheduled backup requires the Blaze billing plan and Cloud Scheduler/Cloud Storage APIs. Verify a daily backup object and complete a restore drill before using real customer data.
 
 The `.firebaserc` file selects project ID `inab-bd` by default. Confirm that this is the intended Firebase project before deploying.
 
