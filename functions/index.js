@@ -54,7 +54,7 @@ function validateBackup(payload, tenantId) {
   return prepared;
 }
 
-exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '1GiB' }, async request => {
+exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '1GiB', enforceAppCheck: true }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId, storagePath } = request.data || {};
   if (typeof tenantId !== 'string' || !tenantId || typeof storagePath !== 'string' ||
@@ -108,7 +108,7 @@ exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds:
   return { restored: written, skippedCollections: ['members', 'private invitations'] };
 });
 
-exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '512MiB' }, async request => {
+exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '512MiB', enforceAppCheck: true }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'লগইন করুন।');
   const { tenantId, customerId, assignedStaffId = '', assignedStaffName = '' } = request.data || {};
   if (typeof tenantId !== 'string' || !tenantId || typeof customerId !== 'string' || !customerId ||
