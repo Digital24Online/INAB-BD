@@ -48,7 +48,7 @@ jobs:
           java-version: '21'
 
       - name: Test Firestore Security Rules
-        run: npm run test:rules
+        run: npm run test:rules && npm run test:storage
 
   flutter-checks:
     name: Flutter Analyze and Tests
