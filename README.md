@@ -65,6 +65,7 @@ Firestore rules enforce membership at the tenant boundary. The service worker ca
 - Enter the actual Firebase Web App configuration in the first-launch setup screen (or supply `firebase-config.js` locally).
 - Create/confirm Firestore in the Firebase Console and deploy the included rules.
 - Deploy Hosting and verify the live domain and Authentication authorized domains.
+- Set the Firebase Authentication password policy to enforce the registration screen's 10-character mixed-case/numeric rule, and configure/enforce Firebase App Check after monitoring.
 - Prepare privacy policy and terms, monitoring, scheduled automated backups/restore drills, support and operational processes. An owner-only manual JSON export is included.
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
 - This repository is a PWA/web application, not separate native Android, iOS, Windows or macOS binaries.
