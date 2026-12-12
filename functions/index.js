@@ -4,7 +4,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { shouldWriteRestoreRecord } = require('./restore-policy.cjs');
+const { isImmutableRestoreCollection, shouldWriteRestoreRecord } = require('./restore-policy.cjs');
 
 initializeApp();
 const db = getFirestore();
@@ -74,16 +74,21 @@ async function applyBackupRecords(tenantRef, tenantId, records, uid, email) {
   for (let offset = 0; offset < records.length; offset += 400) {
     const chunk = records.slice(offset, offset + 400);
     const refs = chunk.map(item => tenantRef.collection(item.name).doc(item.id));
-    const existing = await Promise.all(refs.map(ref => ref.get()));
-    const batch = db.batch();
-    let chunkWrites = 0;
-    for (let index = 0; index < chunk.length; index++) {
-      const item = chunk[index];
-      if (!shouldWriteRestoreRecord(item.name, existing[index].exists)) continue;
-      batch.set(refs[index], item.data, { merge: true });
-      chunkWrites++;
-    }
-    if (chunkWrites) await batch.commit();
+    const chunkWrites = await db.runTransaction(async transaction => {
+      const existing = await transaction.getAll(...refs);
+      let writes = 0;
+      for (let index = 0; index < chunk.length; index++) {
+        const item = chunk[index];
+        if (!shouldWriteRestoreRecord(item.name, existing[index].exists)) continue;
+        if (isImmutableRestoreCollection(item.name)) {
+          transaction.create(refs[index], item.data);
+        } else {
+          transaction.set(refs[index], item.data, { merge: true });
+        }
+        writes++;
+      }
+      return writes;
+    });
     written += chunkWrites;
   }
   await tenantRef.collection('auditLogs').add({
