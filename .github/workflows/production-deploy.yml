@@ -18,7 +18,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy Firebase production stack
-    if: ${{ github.event_name == 'push' || inputs.confirm_project == 'inab-bd' }}
+    if: ${{ inputs.confirm_project == 'inab-bd' }}
     runs-on: ubuntu-latest
     environment: production
     steps:
