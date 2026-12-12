@@ -113,5 +113,18 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error --location --retry 5 --retry-delay 5 https://inab-bd.web.app/ -o "$RUNNER_TEMP/inab-hosting.html"
           grep -qi "INAB BD" "$RUNNER_TEMP/inab-hosting.html"
-          echo "Firebase Hosting returned the INAB BD application shell."
+          curl --fail --silent --show-error --location https://inab-bd.web.app/firebase-config.js -o "$RUNNER_TEMP/inab-firebase-config.js"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const context = { window: {} };
+          vm.runInNewContext(fs.readFileSync(process.env.RUNNER_TEMP + '/inab-firebase-config.js', 'utf8'), context);
+          const config = context.window.INAB_FIREBASE_CONFIG;
+          for (const key of ['apiKey', 'authDomain', 'projectId', 'appId', 'appCheckSiteKey']) {
+            if (typeof config?.[key] !== 'string' || !config[key].trim()) throw new Error('Deployed Firebase config missing ' + key);
+          }
+          if (config.projectId !== 'inab-bd') throw new Error('Deployed Firebase config has the wrong projectId');
+          console.log('Deployed Firebase Web config is present, valid and points to inab-bd.');
+          NODE
+          echo "Firebase Hosting returned the INAB BD application shell and valid Firebase Web config."
           echo "This smoke test does not authenticate a user or prove Firestore, App Check, payments, backup or restore operations."
