@@ -43,6 +43,32 @@ jobs:
           node -e "const fs=require('fs');const x=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!x.project_id||x.project_id!=='inab-bd'||!x.client_email||!x.private_key)process.exit(2)" "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
+      - name: Validate and inject production Firebase Web configuration
+        env:
+          INAB_FIREBASE_WEB_CONFIG: ${{ secrets.INAB_FIREBASE_WEB_CONFIG }}
+          INAB_RECAPTCHA_V3_SITE_KEY: ${{ secrets.INAB_RECAPTCHA_V3_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${INAB_FIREBASE_WEB_CONFIG:-}" || {
+            echo "::error::Missing INAB_FIREBASE_WEB_CONFIG secret (Firebase Web App config JSON)."
+            exit 1
+          }
+          test -n "${INAB_RECAPTCHA_V3_SITE_KEY:-}" || {
+            echo "::error::Missing INAB_RECAPTCHA_V3_SITE_KEY secret (App Check reCAPTCHA v3 site key)."
+            exit 1
+          }
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const config = JSON.parse(process.env.INAB_FIREBASE_WEB_CONFIG);
+          for (const key of ['apiKey','authDomain','projectId','appId','storageBucket']) {
+            if (typeof config[key] !== 'string' || !config[key].trim()) throw new Error('Firebase Web config missing ' + key);
+          }
+          if (config.projectId !== 'inab-bd') throw new Error('Firebase Web config projectId must be inab-bd');
+          config.appCheckSiteKey = process.env.INAB_RECAPTCHA_V3_SITE_KEY;
+          fs.mkdirSync('public', { recursive: true });
+          fs.writeFileSync('public/firebase-config.js', 'window.INAB_FIREBASE_CONFIG = ' + JSON.stringify(config) + ';\\n');
+          NODE
+
       - name: Install web dependencies and build
         run: |
           set -euo pipefail
@@ -50,6 +76,8 @@ jobs:
           npm run check
           npm test
           npm run build
+          test -s dist/firebase-config.js
+          grep -q 'window.INAB_FIREBASE_CONFIG' dist/firebase-config.js
 
       - name: Verify Firebase project selection
         run: |
