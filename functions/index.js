@@ -25,7 +25,7 @@ function decodeValue(value) {
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, decodeValue(child)]));
 }
 
-function validateBackup(payload, tenantId) {
+function validateBackup(payload, tenantId, { trustedCloudBackup = false } = {}) {
   if (!payload || payload.format !== 'inab-bd-workspace-backup' || payload.version !== 1 ||
       payload.workspace?.id !== tenantId || !payload.collections || typeof payload.collections !== 'object') {
     throw new HttpsError('invalid-argument', 'Backup format বা workspace ID সঠিক নয়।');
@@ -35,6 +35,7 @@ function validateBackup(payload, tenantId) {
   for (const name of allowedCollections) {
     const records = payload.collections[name] ?? [];
     if (!Array.isArray(records)) throw new HttpsError('invalid-argument', 'Backup collection সঠিক নয়: ' + name);
+    if (!trustedCloudBackup && isImmutableRestoreCollection(name)) continue;
     const seen = new Set();
     for (const record of records) {
       if (!record || typeof record.id !== 'string' || !record.id || record.id.includes('/')) {
@@ -128,7 +129,7 @@ exports.restoreWorkspaceBackup = onCall({ region: 'asia-south1', timeoutSeconds:
   const records = validateBackup(payload, tenantId);
   const written = await applyBackupRecords(tenantRef, tenantId, records, request.auth.uid, request.auth.token.email || '');
   await file.delete({ ignoreNotFound: true });
-  return { restored: written, skippedCollections: ['members', 'private invitations'] };
+  return { restored: written, skippedCollections: ['invoices', 'payments', 'auditLogs', 'members', 'private invitations'] };
 });
 
 exports.reassignCustomer = onCall({ region: 'asia-south1', timeoutSeconds: 540, memory: '512MiB', enforceAppCheck: true }, async request => {
@@ -239,7 +240,7 @@ exports.restoreScheduledWorkspaceBackup = onCall({
   let payload;
   try { payload = JSON.parse(bytes.toString('utf8')); }
   catch { throw new HttpsError('invalid-argument', 'Cloud Backup JSON পড়া যায়নি।'); }
-  const records = validateBackup(payload, tenantId);
+  const records = validateBackup(payload, tenantId, { trustedCloudBackup: true });
   const written = await applyBackupRecords(tenantRef, tenantId, records, request.auth.uid, request.auth.token.email || '');
   return { restored: written, date, skippedCollections: ['members', 'private invitations'] };
 });
