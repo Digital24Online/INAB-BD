@@ -37,14 +37,12 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Owner-only single-use staff invitation tokens, invite revocation, staff access removal, isolated member records and tenant membership rules
 - Firestore validation for customer-linked invoices/payments and transaction-bound invoice payment allocation
 - Owner customer reassignment currently depends on a server callable and is unavailable until a secure Spark-compatible implementation is completed; Firestore rules intentionally reject direct client-side assignment changes
-- Firebase Storage rules restrict restore uploads to workspace owners, their own upload path, JSON content and files below 10 MB; client read/delete access is denied
 - Immutable payment history, protected settled invoices and owner-only package administration
 - Owner-only audit log; members cannot list other members or read private/audit collections
 - Hosting security headers (CSP, HSTS, frame denial, MIME and referrer protections)
 - Service worker caches only the public application shell, never arbitrary same-origin responses
 - Customer records, package selection, monthly fee and activate/suspend controls
 - Staff can read and manage only their assigned customers; owners retain full workspace access
-- Owner-only customer reassignment updates all open/partial invoices in retry-safe batches while preserving settled invoices and historical payment collector records
 - Staff cannot change customer billing identity/fees, manage packages, or access expenses, audit logs and backups
 - Internet package create/edit
 - Individual and bulk monthly invoice generation (offline-queueable batches)
@@ -63,7 +61,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Published starter Privacy Policy and Terms pages
 - Staff report separating Assigned Customers from Collected By payment totals
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
-- Android launcher uses the INAB BD brand icon; Cloud Functions target the supported Node.js 22 runtime
+- Android launcher uses the INAB BD brand icon; retained Cloud Functions source targets the supported Node.js 22 runtime
 - First-launch Firebase configuration form (stores only public web config in that browser)
 - Firebase Hosting deployment configuration and strict security headers
 
