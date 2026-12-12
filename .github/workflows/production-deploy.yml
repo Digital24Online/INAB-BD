@@ -86,10 +86,10 @@ jobs:
           npx --yes firebase-tools@13.35.1 projects:list --json > "$RUNNER_TEMP/firebase-projects.json"
           node -e "const x=require(process.argv[1]);const p=(x.result||[]).find(v=>v.projectId==='inab-bd');if(!p)process.exit(3)" "$RUNNER_TEMP/firebase-projects.json"
 
-      - name: Deploy Firestore, Storage, Functions and Hosting
+      - name: Deploy Firestore rules, indexes and Hosting (Firebase Spark compatible)
         run: |
           set -euo pipefail
-          npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only firestore:rules,firestore:indexes,storage,functions,hosting
+          npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only firestore:rules,firestore:indexes,hosting
 
       - name: Verify public Hosting response
         run: |
