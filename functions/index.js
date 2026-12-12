@@ -4,6 +4,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
+const { shouldWriteRestoreRecord } = require('./restore-policy.cjs');
 
 initializeApp();
 const db = getFirestore();
@@ -71,12 +72,19 @@ async function requireWorkspaceOwner(uid, tenantId) {
 async function applyBackupRecords(tenantRef, tenantId, records, uid, email) {
   let written = 0;
   for (let offset = 0; offset < records.length; offset += 400) {
+    const chunk = records.slice(offset, offset + 400);
+    const refs = chunk.map(item => tenantRef.collection(item.name).doc(item.id));
+    const existing = await Promise.all(refs.map(ref => ref.get()));
     const batch = db.batch();
-    for (const item of records.slice(offset, offset + 400)) {
-      batch.set(tenantRef.collection(item.name).doc(item.id), item.data, { merge: true });
+    let chunkWrites = 0;
+    for (let index = 0; index < chunk.length; index++) {
+      const item = chunk[index];
+      if (!shouldWriteRestoreRecord(item.name, existing[index].exists)) continue;
+      batch.set(refs[index], item.data, { merge: true });
+      chunkWrites++;
     }
-    await batch.commit();
-    written += Math.min(400, records.length - offset);
+    if (chunkWrites) await batch.commit();
+    written += chunkWrites;
   }
   await tenantRef.collection('auditLogs').add({
     actorId: uid,
