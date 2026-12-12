@@ -60,8 +60,11 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const config = JSON.parse(process.env.INAB_FIREBASE_WEB_CONFIG);
-          for (const key of ['apiKey','authDomain','projectId','appId','storageBucket']) {
+          for (const key of ['apiKey','authDomain','projectId','appId']) {
             if (typeof config[key] !== 'string' || !config[key].trim()) throw new Error('Firebase Web config missing ' + key);
+          }
+          if (config.storageBucket != null && typeof config.storageBucket !== 'string') {
+            throw new Error('Firebase Web config storageBucket must be a string when supplied');
           }
           if (config.projectId !== 'inab-bd') throw new Error('Firebase Web config projectId must be inab-bd');
           config.appCheckSiteKey = process.env.INAB_RECAPTCHA_V3_SITE_KEY;
