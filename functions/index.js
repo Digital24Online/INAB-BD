@@ -4,7 +4,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { isImmutableRestoreCollection, shouldWriteRestoreRecord } = require('./restore-policy.cjs');
+const { isImmutableRestoreCollection, shouldImportRestoreCollection, shouldWriteRestoreRecord } = require('./restore-policy.cjs');
 
 initializeApp();
 const db = getFirestore();
@@ -35,7 +35,7 @@ function validateBackup(payload, tenantId, { trustedCloudBackup = false } = {}) 
   for (const name of allowedCollections) {
     const records = payload.collections[name] ?? [];
     if (!Array.isArray(records)) throw new HttpsError('invalid-argument', 'Backup collection সঠিক নয়: ' + name);
-    if (!trustedCloudBackup && isImmutableRestoreCollection(name)) continue;
+    if (!shouldImportRestoreCollection(name, trustedCloudBackup)) continue;
     const seen = new Set();
     for (const record of records) {
       if (!record || typeof record.id !== 'string' || !record.id || record.id.includes('/')) {
