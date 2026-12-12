@@ -1,6 +1,11 @@
 name: INAB BD Production Deployment
 
 on:
+  push:
+    branches:
+      - feature/full-isp-management
+    paths:
+      - .github/workflows/production-deploy.yml
   workflow_dispatch:
     inputs:
       confirm_project:
@@ -18,7 +23,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy Firebase production stack
-    if: ${{ inputs.confirm_project == 'inab-bd' }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_project == 'inab-bd' }}
     runs-on: ubuntu-latest
     environment: production
     steps:
