@@ -17,14 +17,14 @@
 ## Firebase setup and deployment
 1. Open the existing Firebase project **inab-bd**.
 2. Register a Firebase Web App and copy its web configuration.
-3. On first launch, enter the Firebase Web App values. Include the exact default Storage bucket name; the Owner Backup screen can also save the bucket and App Check site key later.
+3. On first launch, enter the Firebase Web App values. Storage Bucket is not required for core billing, customer, invoice and payment workflows on the free Spark plan.
 4. Enable **Authentication → Sign-in method → Email/Password** and configure the server-side password policy.
-5. Create a Cloud Firestore database and the project's default Cloud Storage bucket.
-6. Register the Web App with Firebase App Check using reCAPTCHA v3. Enter the site key in the first-launch form or Owner → Backup settings. Restore and customer reassignment Cloud Functions require a valid App Check token.
+5. Create a Cloud Firestore database. Keep the Firebase project on the Spark (no-cost) plan; do not enable paid billing.
+6. App Check may be configured separately, but it is not required for the current Firestore core workflows. Do not enable paid Firebase services.
 7. Install Firebase CLI, sign in, and clone this repository.
 8. Install Node dependencies and build the Hosting assets: `npm install && npm run build`.
-9. Deploy the full stack: `firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting`.
-10. The scheduled backup requires the Blaze billing plan and Cloud Scheduler/Cloud Storage APIs. Verify a daily backup object and complete a restore drill before using real customer data.
+9. For Spark-compatible deployment, deploy only Firestore rules, indexes and Hosting: `firebase deploy --only firestore:rules,firestore:indexes,hosting`.
+10. Cloud Functions, Cloud Scheduler, server-side scheduled backups and Cloud Storage restore are not deployed by the Spark-compatible workflow because they require paid-plan capabilities. Do not run a deployment command that includes `functions` or `storage` on this free-only project.
 
 The `.firebaserc` file selects project ID `inab-bd` by default. Confirm that this is the intended Firebase project before deploying.
 
@@ -36,7 +36,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Atomic workspace provisioning and retry-safe staff enrollment
 - Owner-only single-use staff invitation tokens, invite revocation, staff access removal, isolated member records and tenant membership rules
 - Firestore validation for customer-linked invoices/payments and transaction-bound invoice payment allocation
-- Owner reassignment is performed only by an App Check-protected server callable; Firestore rules reject direct client-side assignment changes
+- Owner customer reassignment currently depends on a server callable and is unavailable until a secure Spark-compatible implementation is completed; Firestore rules intentionally reject direct client-side assignment changes
 - Firebase Storage rules restrict restore uploads to workspace owners, their own upload path, JSON content and files below 10 MB; client read/delete access is denied
 - Immutable payment history, protected settled invoices and owner-only package administration
 - Owner-only audit log; members cannot list other members or read private/audit collections
@@ -56,10 +56,10 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, server-aggregated dashboard totals, 12-month reports and CSV export
 - Owner-only paginated full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
-- Owner-only manual JSON restore merges editable workspace records only; unsigned uploaded files cannot inject invoice, payment or audit history
-- Owner-only scheduled Cloud Backup restore recovers missing financial and audit records from server-generated private backups without overwriting existing immutable history
-- Owner UI to list available scheduled Cloud Backups and restore a selected date
-- Daily scheduled Cloud Storage backups for tenant subcollections (excluding private invitation codes), with 30-day retention cleanup; staff membership documents are intentionally excluded from restore to prevent accidental access reactivation
+- Owner-only full-workspace JSON backup export is available; JSON restore currently depends on Cloud Storage and a server callable and is unavailable on the Spark-only deployment
+- Scheduled Cloud Backup restore is unavailable on Spark; it requires server-side Cloud Functions and Cloud Storage
+- Scheduled Cloud Backup listing and restore are unavailable on Spark
+- Local JSON export can be downloaded by the workspace owner; automated scheduled cloud backups are not available on Spark
 - Published starter Privacy Policy and Terms pages
 - Staff report separating Assigned Customers from Collected By payment totals
 - PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
@@ -80,8 +80,8 @@ Firestore rules enforce membership at the tenant boundary. Vite bundles the Fire
 - Enter the actual Firebase Web App configuration in the first-launch setup screen.
 - Create/confirm Firestore in the Firebase Console and deploy the included rules.
 - Deploy Hosting and verify the live domain and Authentication authorized domains.
-- Set the Firebase Authentication password policy to enforce the registration screen's 10-character mixed-case/numeric rule, and configure/enforce Firebase App Check after monitoring.
-- Review and legally approve the starter `public/privacy.html` and `public/terms.html`, publish a support contact, configure monitoring/alerts, and run documented backup/restore drills. Daily scheduled backups and server-side restore code are included but require successful production deployment and Storage bucket setup.
+- Keep the project on Firebase Spark. Cloud Functions, Cloud Scheduler, Storage-backed restore and automated scheduled backups are not part of the free deployment.
+- Review and legally approve the starter `public/privacy.html` and `public/terms.html`, publish a support contact, configure monitoring/alerts, and maintain downloadable JSON exports in a separate safe location.
 - Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
 - The repository includes a native Flutter Android WebView shell plus the responsive PWA for iPhone, Windows and macOS browsers. The Android shell loads `https://inab-bd.web.app`; Firebase Hosting must be deployed before first launch. The shell is not a fully native Flutter rewrite of the billing workflows.
 
