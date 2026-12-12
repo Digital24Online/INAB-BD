@@ -97,10 +97,9 @@ Security controls are defense-in-depth, not a guarantee that an internet-facing 
 
 ## Backup and restore deployment notes
 
-- Create/enable the Firebase Storage default bucket before using Restore. Enter the exact Firebase default bucket name in the Owner Backup screen; the value is stored in that browser's Firebase config.
-- `dailyWorkspaceBackup` runs daily at 02:00 Asia/Dhaka and retains the latest 30 days of backup objects under `inab-bd-backups/`.
-- `restoreWorkspaceBackup` accepts only an authenticated workspace Owner and a JSON object uploaded under that user's workspace-specific restore path. It merges only editable collections (`customers`, `plans`, `expenses`, `settings`) in chunks; it deliberately skips unsigned invoice, payment and audit history, and never deletes records or restores member documents/invitation tokens.
-- `restoreScheduledWorkspaceBackup` accepts only an authenticated workspace Owner and a server-generated private Cloud Backup object for the same workspace/date. It can add missing invoices, payments and audit records but never overwrites existing immutable financial/audit history.
-- Manual uploaded restore is limited to 10 MB; scheduled Cloud Backup restore is limited to 100 MB and both are limited to 20,000 records per request. A failed multi-batch restore may have committed earlier chunks; re-running the same backup is safe/idempotent for the same document IDs.
-- Cloud Functions, Cloud Scheduler and Storage require the relevant Google Cloud services and billing to be enabled. Do not treat scheduled backups as active until a successful object is visible in Cloud Storage and a restore drill has succeeded.
+- The current deployment is intentionally Firebase Spark-only: Firestore rules, indexes and Hosting are deployed separately from paid-plan services.
+- Owner JSON export is generated in the browser and can be downloaded locally. Keep copies in a secure location and periodically verify that files open correctly.
+- JSON restore, scheduled Cloud Backup listing/restore and daily scheduled backup are disabled in the Spark-only app because their server-side implementation requires Cloud Functions and Cloud Storage.
+- The source tree retains the server-side restore policy and Functions for a possible future deployment, but these are not active in the current free configuration.
+- Customer reassignment is also disabled in the Spark-only interface until it has a secure Firestore-only implementation; direct client assignment changes remain rejected by Firestore Rules.
 - The included Privacy Policy and Terms are starter drafts, not legal advice. Replace them with reviewed business/legal documents before collecting real customer information.
