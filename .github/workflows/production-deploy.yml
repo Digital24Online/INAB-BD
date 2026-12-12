@@ -74,7 +74,7 @@ jobs:
           if (config.projectId !== 'inab-bd') throw new Error('Firebase Web config projectId must be inab-bd');
           config.appCheckSiteKey = process.env.INAB_RECAPTCHA_V3_SITE_KEY;
           fs.mkdirSync('public', { recursive: true });
-          fs.writeFileSync('public/firebase-config.js', 'window.INAB_FIREBASE_CONFIG = ' + JSON.stringify(config) + ';\\n');
+          fs.writeFileSync('public/firebase-config.js', 'window.INAB_FIREBASE_CONFIG = ' + JSON.stringify(config) + ';\n');
           NODE
 
       - name: Install web dependencies and build
@@ -84,7 +84,10 @@ jobs:
           npm run check
           npm test
           npm run build
+          test -s public/firebase-config.js
+          node --check public/firebase-config.js
           test -s dist/firebase-config.js
+          node --check dist/firebase-config.js
           grep -q 'window.INAB_FIREBASE_CONFIG' dist/firebase-config.js
 
       - name: Verify Firebase project selection
