@@ -1,0 +1,134 @@
+name: INAB BD Production Deployment
+
+on:
+  push:
+    branches: [feature/full-isp-management]
+    paths:
+      - ".github/workflows/production-deploy.yml"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "firebase.json"
+      - "index.html"
+      - "app.js"
+      - "public/firebase-config.js"
+  workflow_dispatch:
+    inputs:
+      confirm_project:
+        description: "Type inab-bd to confirm the production Firebase project"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inab-bd-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Firebase production stack
+    if: ${{ github.event_name == 'push' || inputs.confirm_project == 'inab-bd' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate deployment credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INAB_BD }}
+        run: |
+          set -euo pipefail
+          test -n "${FIREBASE_SERVICE_ACCOUNT:-}" || {
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_INAB_BD repository/environment secret."
+            exit 1
+          }
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          node -e "const fs=require('fs');const x=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!x.project_id||x.project_id!=='inab-bd'||!x.client_email||!x.private_key)process.exit(2)" "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Validate and inject production Firebase Web configuration
+        env:
+          INAB_FIREBASE_WEB_CONFIG: ${{ secrets.INAB_FIREBASE_WEB_CONFIG }}
+          INAB_RECAPTCHA_V3_SITE_KEY: ${{ secrets.INAB_RECAPTCHA_V3_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${INAB_FIREBASE_WEB_CONFIG:-}" || {
+            echo "::error::Missing INAB_FIREBASE_WEB_CONFIG secret (Firebase Web App config JSON)."
+            exit 1
+          }
+          test -n "${INAB_RECAPTCHA_V3_SITE_KEY:-}" || {
+            echo "::error::Missing INAB_RECAPTCHA_V3_SITE_KEY secret (App Check reCAPTCHA v3 site key)."
+            exit 1
+          }
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const config = JSON.parse(process.env.INAB_FIREBASE_WEB_CONFIG);
+          for (const key of ['apiKey','authDomain','projectId','appId']) {
+            if (typeof config[key] !== 'string' || !config[key].trim()) throw new Error('Firebase Web config missing ' + key);
+          }
+          if (config.storageBucket != null && typeof config.storageBucket !== 'string') {
+            throw new Error('Firebase Web config storageBucket must be a string when supplied');
+          }
+          if (config.projectId !== 'inab-bd') throw new Error('Firebase Web config projectId must be inab-bd');
+          config.appCheckSiteKey = process.env.INAB_RECAPTCHA_V3_SITE_KEY;
+          fs.mkdirSync('public', { recursive: true });
+          fs.writeFileSync('public/firebase-config.js', 'window.INAB_FIREBASE_CONFIG = ' + JSON.stringify(config) + ';\n');
+          NODE
+
+      - name: Install web dependencies and build
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run check
+          npm test
+          npm run build
+          test -s public/firebase-config.js
+          node --check public/firebase-config.js
+          test -s dist/firebase-config.js
+          node --check dist/firebase-config.js
+          grep -q 'window.INAB_FIREBASE_CONFIG' dist/firebase-config.js
+
+      - name: Verify Firebase project selection
+        run: |
+          set -euo pipefail
+          node -e "const c=JSON.parse(require('fs').readFileSync('.firebaserc','utf8'));if(c.projects?.default!=='inab-bd')process.exit(1)"
+          npx --yes firebase-tools@13.35.1 projects:list --json > "$RUNNER_TEMP/firebase-projects.json"
+          node -e "const x=require(process.argv[1]);const p=(x.result||[]).find(v=>v.projectId==='inab-bd');if(!p)process.exit(3)" "$RUNNER_TEMP/firebase-projects.json"
+
+      - name: Deploy Firestore security rules and indexes
+        run: |
+          set -euo pipefail
+          npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only firestore:rules,firestore:indexes
+
+      - name: Deploy Firebase Hosting (Firebase Spark compatible)
+        run: |
+          set -euo pipefail
+          npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only hosting
+
+      - name: Verify public Hosting response
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 5 https://inab-bd.web.app/ -o "$RUNNER_TEMP/inab-hosting.html"
+          grep -qi "INAB BD" "$RUNNER_TEMP/inab-hosting.html"
+          curl --fail --silent --show-error --location https://inab-bd.web.app/firebase-config.js -o "$RUNNER_TEMP/inab-firebase-config.js"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const context = { window: {} };
+          vm.runInNewContext(fs.readFileSync(process.env.RUNNER_TEMP + '/inab-firebase-config.js', 'utf8'), context);
+          const config = context.window.INAB_FIREBASE_CONFIG;
+          for (const key of ['apiKey', 'authDomain', 'projectId', 'appId', 'appCheckSiteKey']) {
+            if (typeof config?.[key] !== 'string' || !config[key].trim()) throw new Error('Deployed Firebase config missing ' + key);
+          }
+          if (config.projectId !== 'inab-bd') throw new Error('Deployed Firebase config has the wrong projectId');
+          console.log('Deployed Firebase Web config is present, valid and points to inab-bd.');
+          NODE
+          echo "Firebase Hosting returned the INAB BD application shell and valid Firebase Web config."
+          echo "This smoke test does not authenticate a user or prove Firestore, App Check, payments, backup or restore operations."

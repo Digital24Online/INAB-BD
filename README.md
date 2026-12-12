@@ -3,48 +3,101 @@
 
 - One subscription plan: **৳750/month**
 - Unlimited customer records
-- Responsive Progressive Web App (PWA), installable from supported Android, iPhone, Windows and macOS browsers
-- Firebase Authentication (Email/Password) + Cloud Firestore
-- Tenant-scoped data model; each ISP's records live under its own tenant
-- Bangla-first interface with BDT currency formatting
+- Bangla-first responsive Progressive Web App (PWA) plus native Flutter Android shell
+- Installable from supported Android, iPhone, Windows and macOS browsers
+- Firebase Authentication (Email/Password) and Cloud Firestore
+- Tenant-scoped ISP workspaces, owner/staff permissions, assigned-staff and collected-by separation, and BDT currency formatting
+- Owner-only, append-only activity/security history for customer, package, invoice, payment and expense changes
 
-## Repository
-This working implementation is in `Digital24Online/INAB-BD-`. The similarly named `INAB-BD` repository is currently empty; it was not modified.
+## Repository and branch
+- Repository: `Digital24Online/INAB-BD`
+- Working branch: `feature/full-isp-management`
+- Pull request: https://github.com/Digital24Online/INAB-BD/pull/1
 
-## Firebase setup
-1. In Firebase Console, open project **inab-bd**.
-2. Register a Web App and copy its Firebase web configuration.
-3. Copy `firebase-config.example.js` to `firebase-config.js`; replace all placeholder values. This local file is git-ignored.
-4. Enable Authentication → Sign-in method → Email/Password.
-5. Create a Cloud Firestore database.
-6. Deploy the included rules: `firebase deploy --only firestore:rules`.
-7. Deploy hosting: `firebase deploy --only hosting`.
+## Firebase setup and deployment
+1. Open the existing Firebase project **inab-bd**.
+2. Register a Firebase Web App and copy its web configuration.
+3. On first launch, enter the Firebase Web App values. Storage Bucket is not required for core billing, customer, invoice and payment workflows on the free Spark plan.
+4. Enable **Authentication → Sign-in method → Email/Password** and configure the server-side password policy.
+5. Create a Cloud Firestore database. Keep the Firebase project on the Spark (no-cost) plan; do not enable paid billing.
+6. App Check may be configured separately, but it is not required for the current Firestore core workflows. Do not enable paid Firebase services.
+7. Install Firebase CLI, sign in, and clone this repository.
+8. Install Node dependencies and build the Hosting assets: `npm install && npm run build`.
+9. For Spark-compatible deployment, deploy only Firestore rules, indexes and Hosting: `firebase deploy --only firestore:rules,firestore:indexes,hosting`.
+10. Cloud Functions, Cloud Scheduler, server-side scheduled backups and Cloud Storage restore are not deployed by the Spark-compatible workflow because they require paid-plan capabilities. Do not run a deployment command that includes `functions` or `storage` on this free-only project.
 
-Do not put service-account JSON, private keys, or admin credentials in browser code.
+The `.firebaserc` file selects project ID `inab-bd` by default. Confirm that this is the intended Firebase project before deploying.
 
-## Included workflows
-- Email/password sign-up, sign-in, sign-out and password reset email
-- PWA install manifest, app icon and cached application shell
-- Create an ISP workspace or join one using its workspace ID and join code
-- Dashboard totals
-- Add/edit customer records and internet packages
-- Bulk monthly invoice generation with duplicate-month protection
-- Invoice generation, payment collection, atomic invoice payment allocation and outstanding balance
-- Expense recording and monthly report
-- Staff member enrollment using workspace ID + join code
+Never put service-account JSON, private keys, or Admin SDK credentials in browser code. The Firebase web configuration is public client configuration; Firestore Security Rules are the security boundary.
 
-## Data model
-`tenants/{tenantId}` stores workspace metadata.
-`tenants/{tenantId}/members/{uid}` stores membership and role.
-`customers`, `plans`, `invoices`, `payments`, `expenses`, and `settings` are tenant subcollections.
-All application records are scoped to the selected tenant. Firestore rules enforce membership at the tenant boundary.
+## Implemented workflows
+- Email/password registration, login, logout and password-reset email
+- Multiple ISP workspaces per user, workspace selection and workspace creation
+- Atomic workspace provisioning and retry-safe staff enrollment
+- Owner-only single-use staff invitation tokens, invite revocation, staff access removal, isolated member records and tenant membership rules
+- Firestore validation for customer-linked invoices/payments and transaction-bound invoice payment allocation
+- Owner customer reassignment currently depends on a server callable and is unavailable until a secure Spark-compatible implementation is completed; Firestore rules intentionally reject direct client-side assignment changes
+- Immutable payment history, protected settled invoices and owner-only package administration
+- Owner-only audit log; members cannot list other members or read private/audit collections
+- Hosting security headers (CSP, HSTS, frame denial, MIME and referrer protections)
+- Service worker caches only the public application shell, never arbitrary same-origin responses
+- Customer records, package selection, monthly fee and activate/suspend controls
+- Staff can read and manage only their assigned customers; owners retain full workspace access
+- Staff cannot change customer billing identity/fees, manage packages, or access expenses, audit logs and backups
+- Internet package create/edit
+- Individual and bulk monthly invoice generation (offline-queueable batches)
+- Deterministic customer-month invoice IDs to prevent duplicate billing
+- Paginated customer, invoice, payment and expense lists
+- Paginated bulk invoice generation with progress updates in small concurrent groups
+- Invoice payment allocation, partial payments, offline-queueable payment batches and outstanding balances
+- Persistent Firestore browser cache and offline shell caching after the first successful online load
+- Printable invoices and payment receipts (browser Print / Save as PDF)
+- Expense recording, server-aggregated dashboard totals, 12-month reports and CSV export
+- Owner-only paginated full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
+- Owner-only full-workspace JSON backup export is available; JSON restore currently depends on Cloud Storage and a server callable and is unavailable on the Spark-only deployment
+- Scheduled Cloud Backup restore is unavailable on Spark; it requires server-side Cloud Functions and Cloud Storage
+- Scheduled Cloud Backup listing and restore are unavailable on Spark
+- Local JSON export can be downloaded by the workspace owner; automated scheduled cloud backups are not available on Spark
+- Published starter Privacy Policy and Terms pages
+- Staff report separating Assigned Customers from Collected By payment totals
+- PWA manifest, app icon, in-app install / Add to Home Screen guidance and restricted service-worker shell caching
+- Android launcher uses the INAB BD brand icon; retained Cloud Functions source targets the supported Node.js 22 runtime
+- First-launch Firebase configuration form (stores only public web config in that browser)
+- Firebase Hosting deployment configuration and strict security headers
 
-## Important operational notes
-- The web Firebase config is public client configuration, not a secret; Firestore Security Rules are the security boundary.
-- Workspace join codes should be shared only with authorized staff and rotated if exposed.
-- This repository does not contain production payment-gateway credentials or a payment processor integration.
-- Monthly subscription collection for INAB BD itself is an operator workflow; the in-app ৳750 plan is the commercial pricing decision, not an automatic charge.
-- A real production deployment still requires the Firebase Web App config, Firebase Hosting domain, privacy/terms pages, monitoring, backups, and operational support setup.
+## Firestore data model
+- `tenants/{tenantId}`: ISP workspace metadata
+- `tenants/{tenantId}/members/{uid}`: membership and role
+- `tenants/{tenantId}/private/invite/invites/{inviteId}`: owner-managed, single-use staff invitation tokens
+- Tenant subcollections: `customers`, `plans`, `invoices`, `payments`, `expenses`, `settings`, `auditLogs`
+- `users/{uid}/workspaces/{tenantId}`: the user's workspace list
 
-## Current implementation boundary
-The source code and Firestore rules are committed on the `feature/full-isp-management` branch for review. Firebase project Web App configuration is intentionally not committed; the runtime cannot authenticate or access Firestore until `firebase-config.js` is supplied for the existing `inab-bd` Firebase project. This is a PWA/web application, not yet separate native Android/iOS/Windows/macOS binaries.
+Firestore rules enforce membership at the tenant boundary. Vite bundles the Firebase SDK into same-origin assets. The service worker caches the app shell and loaded static bundles; Firestore persistent local cache supports previously loaded data and queued batch writes while offline. First launch, uncached records, authentication refresh, server aggregates and some queries still require internet. Offline mode is best-effort and not a replacement for tested local-first SQLite.
+
+## Remaining production requirements
+- Enter the actual Firebase Web App configuration in the first-launch setup screen.
+- Create/confirm Firestore in the Firebase Console and deploy the included rules.
+- Deploy Hosting and verify the live domain and Authentication authorized domains.
+- Keep the project on Firebase Spark. Cloud Functions, Cloud Scheduler, Storage-backed restore and automated scheduled backups are not part of the free deployment.
+- Review and legally approve the starter `public/privacy.html` and `public/terms.html`, publish a support contact, configure monitoring/alerts, and maintain downloadable JSON exports in a separate safe location.
+- Configure real billing collection for INAB BD's own **৳750/month** subscription. The price is recorded/displayed, but automated subscription charging is not integrated.
+- The repository includes a native Flutter Android WebView shell plus the responsive PWA for iPhone, Windows and macOS browsers. The Android shell loads `https://inab-bd.web.app`; Firebase Hosting must be deployed before first launch. The shell is not a fully native Flutter rewrite of the billing workflows.
+
+Security controls are defense-in-depth, not a guarantee that an internet-facing application can never be attacked. Review `SECURITY.md` and complete the production controls before handling real customer data.
+
+## Verification
+- Web: `npm install`, `npm run check`, `npm test`, `npm run build`.
+- Firestore Rules: `npm run test:rules` (Firebase Emulator).
+- Storage Rules: `npm run test:storage` (Firebase Firestore + Storage Emulators).
+- Android: `cd mobile && flutter pub get && flutter analyze && flutter test`; the integrated GitHub Actions workflow uses JDK 21, builds a release APK and verifies its signature, certificate fingerprint, package ID and version code.
+- For a stable production signing key, add GitHub Actions secrets `INAB_KEYSTORE_BASE64`, `INAB_KEYSTORE_PASSWORD`, `INAB_KEY_ALIAS` and optionally `INAB_KEY_PASSWORD`. Without them, CI generates an ephemeral test key; that APK is test-only and cannot be used for update-safe production distribution.
+
+
+## Backup and restore deployment notes
+
+- The current deployment is intentionally Firebase Spark-only: Firestore rules, indexes and Hosting are deployed separately from paid-plan services.
+- Owner JSON export is generated in the browser and can be downloaded locally. Keep copies in a secure location and periodically verify that files open correctly.
+- JSON restore, scheduled Cloud Backup listing/restore and daily scheduled backup are disabled in the Spark-only app because their server-side implementation requires Cloud Functions and Cloud Storage.
+- The source tree retains the server-side restore policy and Functions for a possible future deployment, but these are not active in the current free configuration.
+- Customer reassignment is also disabled in the Spark-only interface until it has a secure Firestore-only implementation; direct client assignment changes remain rejected by Firestore Rules.
+- The included Privacy Policy and Terms are starter drafts, not legal advice. Replace them with reviewed business/legal documents before collecting real customer information.

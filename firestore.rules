@@ -1,0 +1,227 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
+    function invitePath(tid, inviteId) { return /databases/$(database)/documents/tenants/$(tid)/private/invite/invites/$(inviteId); }
+    function invoicePath(tid, iid) { return /databases/$(database)/documents/tenants/$(tid)/invoices/$(iid); }
+    function customerPath(tid, cid) { return /databases/$(database)/documents/tenants/$(tid)/customers/$(cid); }
+    function paymentPath(tid, pid) { return /databases/$(database)/documents/tenants/$(tid)/payments/$(pid); }
+    function memberPath(tid, uid) { return /databases/$(database)/documents/tenants/$(tid)/members/$(uid); }
+    function isOwnerAfter(tid) {
+      return signedIn() &&
+        existsAfter(memberPath(tid, request.auth.uid)) &&
+        getAfter(memberPath(tid, request.auth.uid)).data.role == 'owner';
+    }
+    function isMember(tid) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
+    }
+    function isOwner(tid) {
+      return isMember(tid) &&
+        get(memberPath(tid, request.auth.uid)).data.role == 'owner';
+    }
+    function isMemberAfter(tid) {
+      return signedIn() &&
+        existsAfter(memberPath(tid, request.auth.uid)) &&
+        getAfter(memberPath(tid, request.auth.uid)).data.role in ['owner', 'staff'];
+    }
+    function validAssignedStaff(tid) {
+      return !('assignedStaffId' in request.resource.data) ||
+        request.resource.data.assignedStaffId == '' ||
+        (request.resource.data.assignedStaffId is string &&
+         exists(memberPath(tid, request.resource.data.assignedStaffId)) &&
+         get(memberPath(tid, request.resource.data.assignedStaffId)).data.role == 'staff');
+    }
+    function validPeriod(value) {
+      return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+    function validPayment(tid) {
+      return request.resource.data.customerId is string &&
+        request.resource.data.collectedBy is string &&
+        exists(memberPath(tid, request.resource.data.collectedBy)) &&
+        request.resource.data.collectedByEmail == get(memberPath(tid, request.resource.data.collectedBy)).data.email &&
+        (isOwner(tid) || request.resource.data.collectedBy == request.auth.uid) &&
+        request.resource.data.collectedByName is string &&
+        request.resource.data.collectedByName.size() <= 120 &&
+        request.resource.data.method is string &&
+        request.resource.data.method.size() <= 32 &&
+        request.resource.data.note is string &&
+        request.resource.data.note.size() <= 500 &&
+        exists(customerPath(tid, request.resource.data.customerId)) &&
+        request.resource.data.assignedStaffId == get(customerPath(tid, request.resource.data.customerId)).data.assignedStaffId &&
+        (isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid) &&
+        validPeriod(request.resource.data.period) &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000 &&
+        (request.resource.data.invoiceId == null || request.resource.data.invoiceId == '' ||
+          (request.resource.data.invoiceId is string &&
+           exists(invoicePath(tid, request.resource.data.invoiceId)) &&
+           get(invoicePath(tid, request.resource.data.invoiceId)).data.customerId == request.resource.data.customerId &&
+           getAfter(invoicePath(tid, request.resource.data.invoiceId)).data.paid ==
+             get(invoicePath(tid, request.resource.data.invoiceId)).data.paid + request.resource.data.amount));
+    }
+    function validInvoicePaymentUpdate(tid, invoiceId) {
+      let paymentId = request.resource.data.lastPaymentId;
+      return paymentId is string &&
+        !exists(paymentPath(tid, paymentId)) &&
+        existsAfter(paymentPath(tid, paymentId)) &&
+        getAfter(paymentPath(tid, paymentId)).data.invoiceId == invoiceId &&
+        getAfter(paymentPath(tid, paymentId)).data.customerId == resource.data.customerId &&
+        getAfter(paymentPath(tid, paymentId)).data.amount == request.resource.data.paid - resource.data.paid &&
+        request.resource.data.paid > resource.data.paid &&
+        request.resource.data.paid <= resource.data.amount &&
+        ((request.resource.data.paid == resource.data.amount && request.resource.data.status == 'paid') ||
+         (request.resource.data.paid < resource.data.amount && request.resource.data.status == 'partial'));
+    }
+    function validAuditLog() {
+      return request.resource.data.actorId == request.auth.uid &&
+        request.resource.data.actorEmail == request.auth.token.email &&
+        request.resource.data.action in ['customer.create', 'customer.update', 'customer.status', 'plan.create', 'plan.update', 'invoice.create', 'payment.create', 'expense.create', 'staff.remove', 'staff.join', 'staff.invite.create', 'staff.invite.revoke', 'workspace.restore'] &&
+        request.resource.data.targetType is string &&
+        request.resource.data.targetId is string &&
+        request.resource.data.summary is string &&
+        request.resource.data.summary.size() <= 160 &&
+        request.resource.data.createdAt is timestamp;
+    }
+    function validRecord(c, tid) {
+      return
+        (c == 'customers' &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120 &&
+          request.resource.data.phone is string && request.resource.data.phone.size() <= 30 &&
+          request.resource.data.userId is string && request.resource.data.userId.size() <= 120 &&
+          request.resource.data.address is string && request.resource.data.address.size() <= 300 &&
+          validAssignedStaff(tid) &&
+          request.resource.data.monthlyFee is number &&
+          request.resource.data.monthlyFee >= 0 && request.resource.data.monthlyFee <= 1000000000 &&
+          request.resource.data.status in ['active', 'inactive']) ||
+        (c == 'plans' &&
+          request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+          request.resource.data.speed is string && request.resource.data.speed.size() <= 40 &&
+          request.resource.data.price is number &&
+          request.resource.data.price > 0 && request.resource.data.price <= 1000000000) ||
+        (c == 'invoices' &&
+          request.resource.data.customerId is string &&
+          exists(customerPath(tid, request.resource.data.customerId)) &&
+          request.resource.data.assignedStaffId == get(customerPath(tid, request.resource.data.customerId)).data.assignedStaffId &&
+          (isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid) &&
+          request.resource.data.customerName is string &&
+          validPeriod(request.resource.data.period) &&
+          request.resource.data.amount is number &&
+          request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000 &&
+          request.resource.data.paid is number &&
+          request.resource.data.paid >= 0 &&
+          request.resource.data.paid <= request.resource.data.amount &&
+          ((request.resource.data.paid == 0 && request.resource.data.status == 'unpaid') ||
+           (request.resource.data.paid == request.resource.data.amount && request.resource.data.status == 'paid') ||
+           (request.resource.data.paid > 0 && request.resource.data.paid < request.resource.data.amount && request.resource.data.status == 'partial'))) ||
+        (c == 'payments' && validPayment(tid)) ||
+        (c == 'expenses' &&
+          request.resource.data.category is string && request.resource.data.category.size() > 0 && request.resource.data.category.size() <= 80 &&
+          request.resource.data.note is string && request.resource.data.note.size() <= 500 &&
+          validPeriod(request.resource.data.period) &&
+          request.resource.data.amount is number &&
+          request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000);
+    }
+    match /users/{uid} {
+      allow read, create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if false;
+      match /workspaces/{tid} {
+        allow read, create, update: if signedIn() && request.auth.uid == uid;
+        allow delete: if (signedIn() && request.auth.uid == uid) || isOwner(tid);
+      }
+    }
+    match /tenants/{tid} {
+      allow create: if signedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['name', 'ownerId', 'createdAt', 'currency', 'subscriptionPrice']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 160 &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.currency == 'BDT' &&
+        request.resource.data.subscriptionPrice == 750;
+      allow get: if isMember(tid);
+      allow list: if false;
+      allow update: if isOwner(tid) &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 160;
+      allow delete: if false;
+      match /members/{uid} {
+        allow get: if (signedIn() && request.auth.uid == uid) || isOwner(tid);
+        allow list: if isOwner(tid);
+        allow create: if signedIn() && request.auth.uid == uid &&
+          ((getAfter(tenantPath(tid)).data.ownerId == request.auth.uid && request.resource.data.role == 'owner') ||
+           (request.resource.data.role == 'staff' &&
+            request.resource.data.email == request.auth.token.email &&
+            request.resource.data.inviteId is string &&
+            existsAfter(invitePath(tid, request.resource.data.inviteId)) &&
+            getAfter(invitePath(tid, request.resource.data.inviteId)).data.status == 'used' &&
+            getAfter(invitePath(tid, request.resource.data.inviteId)).data.claimedBy == request.auth.uid));
+        allow update, delete: if isOwner(tid) && uid != request.auth.uid;
+      }
+      match /private/{docId} {
+        allow read: if isOwner(tid);
+        allow create, update: if isOwnerAfter(tid);
+        allow delete: if false;
+        match /invites/{inviteId} {
+          allow get: if signedIn();
+          allow list: if isOwner(tid);
+          allow create: if isOwnerAfter(tid) &&
+            request.resource.data.status == 'active' &&
+            request.resource.data.createdBy == request.auth.uid;
+          allow update: if
+            (isOwner(tid) && resource.data.status == 'active' &&
+              request.resource.data.status == 'revoked' &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt'])) ||
+            (signedIn() && resource.data.status == 'active' &&
+              request.resource.data.status == 'used' &&
+              request.resource.data.claimedBy == request.auth.uid &&
+              existsAfter(memberPath(tid, request.auth.uid)) &&
+              getAfter(memberPath(tid, request.auth.uid)).data.role == 'staff' &&
+              getAfter(memberPath(tid, request.auth.uid)).data.inviteId == inviteId &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'claimedBy', 'claimedAt']));
+          allow delete: if false;
+        }
+      }
+      match /auditLogs/{logId} {
+        allow read: if isOwner(tid);
+        allow create: if isMemberAfter(tid) && validAuditLog();
+        allow update, delete: if false;
+      }
+      match /{collection}/{docId} {
+        allow read: if isOwner(tid) ||
+          (isMember(tid) && collection == 'plans') ||
+          (isMember(tid) && collection == 'customers' && resource.data.assignedStaffId == request.auth.uid) ||
+          (isMember(tid) && collection == 'invoices' && resource.data.assignedStaffId == request.auth.uid) ||
+          (isMember(tid) && collection == 'payments' && resource.data.assignedStaffId == request.auth.uid);
+        allow create: if isMember(tid) &&
+          (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))) &&
+          (collection != 'plans' || isOwner(tid)) &&
+          (collection != 'invoices' || request.resource.data.paid == 0) &&
+          (collection != 'customers' || isOwner(tid) || request.resource.data.assignedStaffId == request.auth.uid) &&
+          (collection != 'expenses' || isOwner(tid));
+        allow update: if isMember(tid) &&
+          (collection == 'invoices'
+            ? validRecord(collection, tid) &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'updatedAt', 'lastPaymentId']) &&
+              validInvoicePaymentUpdate(tid, docId)
+            : collection == 'customers'
+              ? validRecord(collection, tid) &&
+                (isOwner(tid)
+                  ? !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedStaffId', 'assignedStaffName'])
+                  : resource.data.assignedStaffId == request.auth.uid &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+              : collection != 'payments' &&
+                (collection != 'plans' || isOwner(tid)) &&
+                (collection != 'expenses' || isOwner(tid)) &&
+                (validRecord(collection, tid) || (collection == 'settings' && isOwner(tid))));
+        allow delete: if isOwner(tid) &&
+          (collection == 'plans' ||
+           (collection == 'invoices' && resource.data.paid == 0));
+      }
+    }
+  }
+}

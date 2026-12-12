@@ -1,0 +1,11 @@
+{
+  "name": "INAB BD — Internet Network Accounts & Billing",
+  "short_name": "INAB BD",
+  "description": "ISP customer, billing and accounts management",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#123b70",
+  "lang": "bn",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
