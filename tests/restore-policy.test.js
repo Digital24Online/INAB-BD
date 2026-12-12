@@ -2,9 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import restorePolicy from '../functions/restore-policy.cjs';
 
-const { isImmutableRestoreCollection, shouldWriteRestoreRecord } = restorePolicy;
+const { isImmutableRestoreCollection, shouldImportRestoreCollection, shouldWriteRestoreRecord } = restorePolicy;
 
-test('restore adds missing immutable financial and audit records', () => {
+test('untrusted uploaded JSON cannot import invoice, payment or audit history', () => {
+  for (const collection of ['invoices', 'payments', 'auditLogs']) {
+    assert.equal(shouldImportRestoreCollection(collection), false);
+    assert.equal(shouldImportRestoreCollection(collection, false), false);
+    assert.equal(shouldImportRestoreCollection(collection, true), true);
+  }
+});
+
+test('untrusted uploaded JSON can restore editable workspace collections', () => {
+  for (const collection of ['customers', 'plans', 'expenses', 'settings']) {
+    assert.equal(shouldImportRestoreCollection(collection), true);
+  }
+});
+
+test('trusted server-generated Cloud Backup can restore missing immutable financial and audit records', () => {
   for (const collection of ['invoices', 'payments', 'auditLogs']) {
     assert.equal(shouldWriteRestoreRecord(collection, false), true);
   }
