@@ -56,7 +56,7 @@ Never put service-account JSON, private keys, or Admin SDK credentials in browse
 - Printable invoices and payment receipts (browser Print / Save as PDF)
 - Expense recording, server-aggregated dashboard totals, 12-month reports and CSV export
 - Owner-only paginated full-workspace JSON backup export (customers, packages, invoices, payments, expenses, members and audit history)
-- Owner-only server-side manual and scheduled Cloud Backup restore with workspace-ID validation, file-size/document-count limits, merge-only writes and restore audit entry; existing records are not deleted
+- Owner-only server-side manual and scheduled Cloud Backup restore with workspace-ID validation, file-size/document-count limits and restore audit entry; missing invoices/payments/audit entries are added but existing financial and audit records are never overwritten, while editable workspace records are merged
 - Owner UI to list available scheduled Cloud Backups and restore a selected date
 - Daily scheduled Cloud Storage backups for tenant subcollections (excluding private invitation codes), with 30-day retention cleanup; staff membership documents are intentionally excluded from restore to prevent accidental access reactivation
 - Published starter Privacy Policy and Terms pages
