@@ -103,6 +103,27 @@ test('customer staff reassignment is server-only and cannot bypass invoice recon
   }));
 });
 
+test('workspace owners cannot alter the fixed subscription price or currency', async () => {
+  await seedWorkspace();
+  const owner = env.authenticatedContext('owner1', { email: 'owner@example.com' }).firestore();
+  await assertFails(updateDoc(doc(owner, 'tenants/t1'), { subscriptionPrice: 1 }));
+  await assertFails(updateDoc(doc(owner, 'tenants/t1'), { currency: 'USD' }));
+  await assertFails(updateDoc(doc(owner, 'tenants/t1'), { ownerId: 'attacker' }));
+  await assertSucceeds(updateDoc(doc(owner, 'tenants/t1'), { name: 'Updated ISP' }));
+});
+
+test('workspace creation requires the fixed BDT subscription configuration', async () => {
+  const owner = env.authenticatedContext('new-owner', { email: 'new@example.com' }).firestore();
+  await assertFails(setDoc(doc(owner, 'tenants/new-invalid'), {
+    name: 'Invalid ISP', ownerId: 'new-owner', currency: 'USD',
+    subscriptionPrice: 100, createdAt: new Date()
+  }));
+  await assertSucceeds(setDoc(doc(owner, 'tenants/new-valid'), {
+    name: 'Valid ISP', ownerId: 'new-owner', currency: 'BDT',
+    subscriptionPrice: 750, createdAt: serverTimestamp()
+  }));
+});
+
 test('customer history cannot be hard-deleted by workspace owners', async () => {
   await seedWorkspace();
   const owner = env.authenticatedContext('owner1', { email: 'owner@example.com' }).firestore();
