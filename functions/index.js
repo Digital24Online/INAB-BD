@@ -4,7 +4,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
-const { isImmutableRestoreCollection, shouldImportRestoreCollection, shouldWriteRestoreRecord } = require('./restore-policy.cjs');
+const { isImmutableRestoreCollection, isSafeRestoreDocumentId, shouldImportRestoreCollection, shouldWriteRestoreRecord } = require('./restore-policy.cjs');
 
 initializeApp();
 const db = getFirestore();
@@ -38,7 +38,7 @@ function validateBackup(payload, tenantId, { trustedCloudBackup = false } = {}) 
     if (!shouldImportRestoreCollection(name, trustedCloudBackup)) continue;
     const seen = new Set();
     for (const record of records) {
-      if (!record || typeof record.id !== 'string' || !record.id || record.id.includes('/')) {
+      if (!record || !isSafeRestoreDocumentId(record.id)) {
         throw new HttpsError('invalid-argument', 'Backup-এ অবৈধ record আছে: ' + name);
       }
       if (seen.has(record.id)) throw new HttpsError('invalid-argument', 'একই collection-এ duplicate document ID আছে।');

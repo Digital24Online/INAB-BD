@@ -56,6 +56,17 @@ test('workspace backup validator accepts complete version 1 export', () => {
   assert.deepEqual(result.auditLogs, []);
 });
 
+test('workspace backup validator rejects unsafe document IDs', () => {
+  const collections = Object.fromEntries(
+    ['customers', 'plans', 'invoices', 'payments', 'expenses', 'members'].map(name => [name, []])
+  );
+  collections.customers = [{ id: 'x\" onclick=\"alert(1)' }];
+  assert.throws(() => validateWorkspaceBackup({
+    format: 'inab-bd-workspace-backup', version: 1,
+    workspace: { id: 'tenant-1' }, collections
+  }), TypeError);
+});
+
 test('workspace backup validator rejects unsupported format and duplicate IDs', () => {
   assert.throws(() => validateWorkspaceBackup({ format: 'other', version: 1 }), TypeError);
   const collections = Object.fromEntries(

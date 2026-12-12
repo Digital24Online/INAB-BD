@@ -52,7 +52,7 @@ export function validateWorkspaceBackup(payload) {
     if (!Array.isArray(rows)) throw new TypeError(`Backup collection is missing: ${name}`);
     const seen = new Set();
     for (const row of rows) {
-      if (!row || typeof row.id !== 'string' || !row.id || row.id.includes('/')) {
+      if (!row || typeof row.id !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(row.id)) {
         throw new TypeError(`Invalid document ID in ${name}`);
       }
       if (seen.has(row.id)) throw new TypeError(`Duplicate document ID in ${name}`);
