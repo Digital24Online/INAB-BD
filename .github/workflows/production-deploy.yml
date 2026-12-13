@@ -50,7 +50,7 @@ jobs:
             exit 1
           }
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
-          node -e "const fs=require('fs');const x=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!x.project_id||x.project_id!=='inab-bd'||!x.client_email||!x.private_key)process.exit(2)" "$RUNNER_TEMP/firebase-service-account.json"
+          node -e "const fs=require('fs');const x=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!x.project_id||x.project_id!=='inab-bd'||!x.client_email||!x.private_key)process.exit(2);console.log('Firebase deployment service account: '+x.client_email)" "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
       - name: Validate and inject production Firebase Web configuration
@@ -105,7 +105,10 @@ jobs:
       - name: Deploy Firestore security rules and indexes
         run: |
           set -euo pipefail
-          npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only firestore:rules,firestore:indexes
+          if ! npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only firestore:rules,firestore:indexes; then
+            echo "::error::Firestore Rules deployment is blocked. Grant Firebase Rules Admin (roles/firebaserules.admin) to the Firebase deployment service account shown above, then rerun this workflow. Firebase Spark remains sufficient; no paid plan is needed."
+            exit 1
+          fi
 
       - name: Deploy Firebase Hosting (Firebase Spark compatible)
         id: hosting_deploy
