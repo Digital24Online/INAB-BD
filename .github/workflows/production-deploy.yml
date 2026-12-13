@@ -83,6 +83,7 @@ jobs:
           NODE
 
       - name: Install web dependencies and build
+        id: build_web
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund
@@ -112,7 +113,7 @@ jobs:
 
       - name: Deploy Firebase Hosting (Firebase Spark compatible)
         id: hosting_deploy
-        if: ${{ always() }}
+        if: ${{ always() && steps.build_web.outcome == 'success' }}
         run: |
           set -euo pipefail
           npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only hosting
