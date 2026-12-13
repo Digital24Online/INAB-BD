@@ -1,0 +1,273 @@
+name: INAB BD Full Verification
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: inab-full-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web-checks:
+    name: Web Analyze, Tests, Build and Firestore Rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Analyze JavaScript
+        run: npm run check
+
+      - name: Run domain tests
+        run: npm test
+
+      - name: Build production PWA
+        run: npm run build
+
+      - name: Set up Java for Firestore Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Test Firestore Security Rules
+        run: npm run test:rules && npm run test:storage
+
+  flutter-checks:
+    name: Flutter Analyze and Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Flutter code
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        run: flutter test
+
+  android-release:
+    name: Android Release Build, Signing and Package Verification
+    runs-on: ubuntu-latest
+    needs:
+      - web-checks
+      - flutter-checks
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Set up Java 21 for Android lint and release build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Create Android project from native app source
+        run: |
+          set -euo pipefail
+          flutter create --platforms=android --project-name=inab_bd --org=com.inabbd build_app
+          rm -rf build_app/lib
+          cp -R mobile/lib build_app/lib
+          cp mobile/pubspec.yaml build_app/pubspec.yaml
+
+      - name: Configure app identity and internet permission
+        working-directory: build_app
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          if "android.permission.INTERNET" not in text:
+              text = text.replace("<manifest", '<manifest\n    xmlns:tools="http://schemas.android.com/tools"', 1)
+              text = text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
+          text = re.sub(r'android:label="[^"]+"', 'android:label="INAB BD"', text, count=1)
+          text = re.sub(r'android:icon="[^"]+"', 'android:icon="@drawable/inab_bd_icon"', text, count=1)
+          if 'android:icon="@drawable/inab_bd_icon"' not in text:
+              text = text.replace("<application", '<application android:icon="@drawable/inab_bd_icon"', 1)
+          manifest.write_text(text)
+          icon = Path("android/app/src/main/res/drawable/inab_bd_icon.xml")
+          icon.parent.mkdir(parents=True, exist_ok=True)
+          icon.write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp" android:height="48dp"
+              android:viewportWidth="512" android:viewportHeight="512">
+              <path android:fillColor="#123b70" android:pathData="M112,0H400A112,112 0,0 1,512 112V400A112,112 0,0 1,400 512H112A112,112 0,0 1,0 400V112A112,112 0,0 1,112 0Z"/>
+              <path android:fillColor="#ffffff" android:pathData="M96,142H416V196H96Z M96,229H301V283H96Z M96,316H416V370H96Z"/>
+              <path android:fillColor="#55c5a1" android:pathData="M365,211A45,45 0,1 0,365 301A45,45 0,1 0,365 211Z"/>
+          </vector>""")
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text()
+          text = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.inabbd.inab_bd"', text, count=1)
+          text = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.inabbd.inab_bd"', text, count=1)
+          text = text.replace("JavaVersion.VERSION_11", "JavaVersion.VERSION_17")
+          gradle.write_text(text)
+          PY
+
+      - name: Restore or generate release signing key
+        working-directory: build_app
+        env:
+          INAB_KEYSTORE_BASE64: ${{ secrets.INAB_KEYSTORE_BASE64 }}
+          INAB_KEYSTORE_PASSWORD: ${{ secrets.INAB_KEYSTORE_PASSWORD }}
+          INAB_KEY_ALIAS: ${{ secrets.INAB_KEY_ALIAS }}
+          INAB_KEY_PASSWORD: ${{ secrets.INAB_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p android/keystore
+          if [ -n "${INAB_KEYSTORE_BASE64:-}" ] || [ -n "${INAB_KEYSTORE_PASSWORD:-}" ] || [ -n "${INAB_KEY_ALIAS:-}" ]; then
+            test -n "${INAB_KEYSTORE_BASE64:-}"
+            test -n "${INAB_KEYSTORE_PASSWORD:-}"
+            test -n "${INAB_KEY_ALIAS:-}"
+            printf '%s' "$INAB_KEYSTORE_BASE64" | base64 --decode > android/keystore/inab-bd.jks
+            KEY_ALIAS="$INAB_KEY_ALIAS"
+            STORE_PASSWORD="$INAB_KEYSTORE_PASSWORD"
+            KEY_PASSWORD="${INAB_KEY_PASSWORD:-$INAB_KEYSTORE_PASSWORD}"
+            echo "SIGNING_MODE=production-key" >> "$GITHUB_ENV"
+          else
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            KEY_PASSWORD="$STORE_PASSWORD"
+            KEY_ALIAS="inabbd-test"
+            keytool -genkeypair -noprompt -keystore android/keystore/inab-bd.jks -storetype JKS -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -alias "$KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=INAB BD Test Build, OU=Release Verification, O=INAB BD, C=BD"
+            echo "SIGNING_MODE=ephemeral-test-key" >> "$GITHUB_ENV"
+          fi
+          test -s android/keystore/inab-bd.jks
+          keytool -list -v -keystore android/keystore/inab-bd.jks -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > android/signing-key-report.txt
+          grep -q "Alias name: $KEY_ALIAS" android/signing-key-report.txt
+          grep -q "SHA256:" android/signing-key-report.txt
+          cat > android/key.properties <<EOF
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=../keystore/inab-bd.jks
+          EOF
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Configure release signing
+        working-directory: build_app
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text()
+          imports = """import java.util.Properties
+          import java.io.FileInputStream
+
+          """
+          if "import java.util.Properties" not in text:
+              text = imports + text
+          block = """
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+
+          """
+          if "val keystoreProperties = Properties()" not in text:
+              text = text.replace("android {", block + "android {", 1)
+          signing = """
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties.getProperty("keyAlias")
+                      keyPassword = keystoreProperties.getProperty("keyPassword")
+                      storeFile = file(keystoreProperties.getProperty("storeFile"))
+                      storePassword = keystoreProperties.getProperty("storePassword")
+                  }
+              }
+
+          """
+          if 'create("release")' not in text:
+              text = text.replace("    buildTypes {", signing + "    buildTypes {", 1)
+          text = text.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          if 'signingConfig = signingConfigs.getByName("release")' not in text:
+              text = text.replace("        release {", """        release {
+                      signingConfig = signingConfigs.getByName("release")""", 1)
+          if 'signingConfig = signingConfigs.getByName("release")' not in text:
+              raise RuntimeError("Release signing config was not attached to release build.")
+          gradle.write_text(text)
+          PY
+          grep -q 'applicationId = "com.inabbd.inab_bd"' android/app/build.gradle.kts
+          grep -q 'signingConfig = signingConfigs.getByName("release")' android/app/build.gradle.kts
+
+      - name: Verify release signing key
+        working-directory: build_app
+        run: |
+          set -euo pipefail
+          keytool -list -v -keystore android/keystore/inab-bd.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > android/signing-key-report.txt
+          grep -q "SHA256:" android/signing-key-report.txt
+          echo "Signing key is readable and the configured alias is valid."
+
+      - name: Get dependencies and build release APK
+        working-directory: build_app
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build apk --release --build-name 1.0.0 --build-number "$BUILD_NUMBER" --dart-define=INAB_BD_URL=https://inab-bd.web.app
+
+      - name: Verify APK signature and package
+        working-directory: build_app
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          EXPECTED_SHA256="$(keytool -list -v -keystore android/keystore/inab-bd.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          ACTUAL_SHA256="$("$APKSIGNER" verify --print-certs "$APK" 2>&1 | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          test -n "$EXPECTED_SHA256"
+          test -n "$ACTUAL_SHA256"
+          test "$EXPECTED_SHA256" = "$ACTUAL_SHA256"
+          "$AAPT" dump badging "$APK" | tee android/apk-package-report.txt
+          grep -q "package: name='com.inabbd.inab_bd'" android/apk-package-report.txt
+          grep -q "versionCode='$BUILD_NUMBER'" android/apk-package-report.txt
+          echo "APK signature, certificate fingerprint, package ID and version verified."
+
+      - name: Upload verified APK and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: INAB-BD-Release-APK-${{ env.SIGNING_MODE }}
+          path: |
+            build_app/build/app/outputs/flutter-apk/app-release.apk
+            build_app/android/signing-key-report.txt
+            build_app/android/apk-package-report.txt
