@@ -112,6 +112,30 @@ test('workspace owners cannot alter the fixed subscription price or currency', a
   await assertSucceeds(updateDoc(doc(owner, 'tenants/t1'), { name: 'Updated ISP' }));
 });
 
+test('new workspace owner, initial invite and user workspace pointer are created atomically', async () => {
+  const uid = 'atomic-owner';
+  const db = env.authenticatedContext(uid, { email: 'atomic@example.com' }).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'tenants/atomic-tenant'), {
+    name: 'Atomic ISP', ownerId: uid, currency: 'BDT',
+    subscriptionPrice: 750, createdAt: serverTimestamp()
+  });
+  batch.set(doc(db, 'tenants/atomic-tenant/members', uid), {
+    role: 'owner', email: 'atomic@example.com',
+    displayName: 'Atomic Owner', joinedAt: serverTimestamp()
+  });
+  batch.set(doc(db, 'tenants/atomic-tenant/private/invite/invites/INITIAL-CODE'), {
+    status: 'active', createdBy: uid, createdAt: serverTimestamp()
+  });
+  batch.set(doc(db, 'users', uid, 'workspaces/atomic-tenant'), {
+    name: 'Atomic ISP', role: 'owner', joinedAt: serverTimestamp()
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(db, 'tenants/atomic-tenant')));
+  await assertSucceeds(getDoc(doc(db, 'tenants/atomic-tenant/members', uid)));
+  await assertSucceeds(getDoc(doc(db, 'users', uid, 'workspaces/atomic-tenant')));
+});
+
 test('workspace creation requires the fixed BDT subscription configuration', async () => {
   const owner = env.authenticatedContext('new-owner', { email: 'new@example.com' }).firestore();
   await assertFails(setDoc(doc(owner, 'tenants/new-invalid'), {
