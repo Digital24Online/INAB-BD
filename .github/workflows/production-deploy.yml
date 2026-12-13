@@ -108,11 +108,14 @@ jobs:
           npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only firestore:rules,firestore:indexes
 
       - name: Deploy Firebase Hosting (Firebase Spark compatible)
+        id: hosting_deploy
+        if: ${{ always() }}
         run: |
           set -euo pipefail
           npx --yes firebase-tools@13.35.1 deploy --non-interactive --project inab-bd --only hosting
 
       - name: Verify public Hosting response
+        if: ${{ always() && steps.hosting_deploy.outcome == 'success' }}
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --retry 5 --retry-delay 5 https://inab-bd.web.app/ -o "$RUNNER_TEMP/inab-hosting.html"
